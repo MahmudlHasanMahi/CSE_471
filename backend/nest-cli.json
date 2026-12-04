@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json.schemastore.org/nest-cli",
+  "language": "js",
+  "collection": "@nestjs/schematics",
+  "sourceRoot": "apps/backend/src",
+  "monorepo": true,
+  "root": "apps/backend",
+  "compilerOptions": {
+    "builder": "rspack",
+    "tsConfigPath": "apps/backend/tsconfig.app.json"
+  },
+  "projects": {
+    "auth-service": {
+      "type": "application",
+      "root": "apps/auth-service",
+      "entryFile": "main",
+      "sourceRoot": "apps/auth-service/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/auth-service/tsconfig.app.json"
+      }
+    },
+
+    "core-api": {
+      "type": "application",
+      "root": "apps/core-api",
+      "entryFile": "main",
+      "sourceRoot": "apps/core-api/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/core-api/tsconfig.app.json"
+      }
+    }
+  }
+}

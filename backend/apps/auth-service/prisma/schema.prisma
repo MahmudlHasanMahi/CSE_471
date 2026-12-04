@@ -1,0 +1,79 @@
+generator client {
+  provider      = "prisma-client-js"
+  output        = "../generated/client"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x", "linux-musl-arm64-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("AUTH_DATABASE_URL")
+}
+
+model User {
+  id                 String              @id @default(uuid()) @db.Uuid
+  roleId             String              @map("role_id") @db.Uuid
+  email              String              @unique
+  status             String              @default("pending")
+  emailVerifiedAt    DateTime?           @map("email_verified_at")
+  lastLoginAt        DateTime?           @map("last_login_at")
+  createdAt          DateTime            @default(now()) @map("created_at")
+  updatedAt          DateTime            @updatedAt @map("updated_at")
+  role               Role                @relation(fields: [roleId], references: [id])
+  passwordCredential PasswordCredential?
+  oauthAccounts      OAuthAccount[]
+  refreshTokens      RefreshToken[]
+
+  @@map("users")
+}
+
+model Role {
+  id          String @id @default(uuid()) @db.Uuid
+  name        String @unique
+  permissions Json   @default("{}")
+  users       User[]
+
+  @@map("roles")
+}
+
+model PasswordCredential {
+  userId       String   @id @map("user_id") @db.Uuid
+  passwordHash String   @map("password_hash")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("password_credentials")
+}
+
+model OAuthAccount {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  provider          String
+  providerAccountId String   @map("provider_account_id")
+  providerEmail     String?  @map("provider_email")
+  createdAt         DateTime @default(now()) @map("created_at")
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("oauth_accounts")
+}
+
+model RefreshToken {
+  id             String         @id @db.Uuid
+  userId         String         @map("user_id") @db.Uuid
+  familyId       String         @map("family_id") @db.Uuid
+  tokenHash      String         @map("token_hash")
+  replacedById   String?        @map("replaced_by_id") @db.Uuid
+  ipAddress      String?        @map("ip_address")
+  userAgent      String?        @map("user_agent")
+  expiresAt      DateTime       @map("expires_at")
+  revokedAt      DateTime?      @map("revoked_at")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  replacedBy     RefreshToken?  @relation("RefreshTokenRotation", fields: [replacedById], references: [id])
+  replacedTokens RefreshToken[] @relation("RefreshTokenRotation")
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
