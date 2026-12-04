@@ -1,34 +1,73 @@
-
 services:
   frontend:
     build:
       context: ./frontend
       target: development
+    command: npm run dev -- --host 0.0.0.0
     ports:
       - "5173:5173"
     volumes:
       - ./frontend:/app
       - frontend_node_modules:/app/node_modules
     environment:
-      VITE_API_URL: http://localhost:3000
+      VITE_CORE_API_URL: http://localhost:3000
+      VITE_AUTH_API_URL: http://localhost:3001
     depends_on:
-      - backend
+      - core-api
+      - auth-service
 
-  backend:
+  core-api:
     build:
       context: ./backend
       target: development
-    container_name: bazar_backend
+    container_name: bazar_core_api
+    command: sh -c "npm ci --prefix /app/frontend && npm run build --prefix /app/frontend && npx nodemon --exec node --watch apps/core-api --ext js apps/core-api/index.js"
     ports:
       - "3000:3000"
     volumes:
       - ./backend:/app
       - backend_node_modules:/app/node_modules
+      - ./frontend:/app/frontend
+      - frontend_build_node_modules:/app/frontend/node_modules
     environment:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@database:5432/bazar_db
+      CORE_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@database:5432/bazar_db?schema=core
+      AUTH_SERVICE_URL: http://auth-service:3001
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET}
+      PUBLIC_DIR: /app/frontend/dist
+      VITE_CORE_API_URL: http://localhost:3000
+      VITE_AUTH_API_URL: http://localhost:3001
     depends_on:
       database:
         condition: service_healthy
+
+  auth-service:
+    build:
+      context: ./backend
+      target: development
+    container_name: bazar_auth_service
+    command: sh -c "npx prisma migrate deploy --schema apps/auth-service/prisma/schema.prisma && npx prisma migrate deploy --schema apps/core-api/prisma/schema.prisma && node apps/auth-service/seed/seed.js && node --watch apps/auth-service/index.js"
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./backend:/app
+      - backend_node_modules:/app/node_modules
+    environment:
+      PORT: 3001
+      AUTH_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@database:5432/bazar_db?schema=auth
+      CORE_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@database:5432/bazar_db?schema=core
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-900}
+      JWT_REFRESH_TTL_SECONDS: ${JWT_REFRESH_TTL_SECONDS:-2592000}
+      CORE_SERVICE_URL: http://core-api:3000
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET}
+    depends_on:
+      database:
+        condition: service_healthy
+      core-api:
+        condition: service_started
 
   database:
     image: postgres:17
@@ -52,3 +91,4 @@ volumes:
   postgres_data:
   frontend_node_modules:
   backend_node_modules:
+  frontend_build_node_modules:
