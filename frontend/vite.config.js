@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
+import process from "node:process";
 
 const page = (path) => fileURLToPath(new URL(path, import.meta.url));
 function mpaFallback() {
@@ -9,7 +10,6 @@ function mpaFallback() {
     configureServer(server) {
       return () => {
         server.middlewares.use((req, res, next) => {
-          const url = req.url?.split("?")[0];
           next();
         });
       };
@@ -31,8 +31,9 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
-        // home: page("./index.html"),
+        home: page("./home/index.html"),
         login: page("./login/index.html"),
+        register: page("./register/index.html"),
       },
     },
   },

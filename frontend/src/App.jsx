@@ -1,7 +1,11 @@
-import "./App.css";
+import { CssBaseline } from "@mui/material";
+import LoginPage from "./pages/login/LoginPage";
 
-function App() {
-  return <>hi</>;
+export default function App() {
+  return (
+    <>
+      <CssBaseline />
+      <LoginPage />
+    </>
+  );
 }
-
-export default App;

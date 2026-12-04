@@ -1,4 +1,4 @@
 import mount from "../src/mount";
-import App from "../src/App";
+import Home from "../src/pages/home/Home";
 
-mount(App);
+mount(Home);

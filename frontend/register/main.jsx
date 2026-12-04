@@ -1,4 +1,4 @@
 import mount from "../src/mount";
-import App from "../src/App";
+import RegisterPage from "../src/pages/register/RegisterPage";
 
-mount(App);
+mount(RegisterPage);
