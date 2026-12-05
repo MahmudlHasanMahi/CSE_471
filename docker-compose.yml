@@ -3,7 +3,7 @@ services:
     build:
       context: ./frontend
       target: development
-    command: npm run dev -- --host 0.0.0.0
+    command: sh -c "npm run build && npm run dev -- --host 0.0.0.0"
     ports:
       - "5173:5173"
     volumes:
@@ -21,21 +21,20 @@ services:
       context: ./backend
       target: development
     container_name: bazar_core_api
-    command: sh -c "npm ci --prefix /app/frontend && npm run build --prefix /app/frontend && npx nodemon --exec node --watch apps/core-api --ext js apps/core-api/index.js"
+    command: sh -c "npx nodemon --exec node --watch apps/core-api --ext js apps/core-api/index.js"
     ports:
       - "3000:3000"
     volumes:
       - ./backend:/app
       - backend_node_modules:/app/node_modules
-      - ./frontend:/app/frontend
-      - frontend_build_node_modules:/app/frontend/node_modules
+      - ./frontend/dist:/app/public:ro
     environment:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@database:5432/bazar_db
       CORE_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@database:5432/bazar_db?schema=core
       AUTH_SERVICE_URL: http://auth-service:3001
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
       INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET}
-      PUBLIC_DIR: /app/frontend/dist
+      PUBLIC_DIR: /app/public
       VITE_CORE_API_URL: http://localhost:3000
       VITE_AUTH_API_URL: http://localhost:3001
     depends_on:
@@ -91,4 +90,3 @@ volumes:
   postgres_data:
   frontend_node_modules:
   backend_node_modules:
-  frontend_build_node_modules:
