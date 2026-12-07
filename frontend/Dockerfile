@@ -1,13 +1,21 @@
-
 FROM node:22-alpine AS development
 
+ARG UID=1000
+ARG GID=1000
+
+RUN deluser --remove-home node 2>/dev/null || true \
+ && addgroup -g ${GID} app \
+ && adduser -D -u ${UID} -G app app \
+ && mkdir -p /app \
+ && chown app:app /app
+
 WORKDIR /app
+USER app
 
-COPY package*.json ./
-
+COPY --chown=app:app package*.json ./
 RUN npm ci
 
-COPY . .
+COPY --chown=app:app . .
 
 EXPOSE 5173
 

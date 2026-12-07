@@ -3,6 +3,9 @@ services:
     build:
       context: ./frontend
       target: development
+      args:
+        UID: ${HOST_UID:-1000}
+        GID: ${HOST_GID:-1000}
     command: sh -c "npm run build && npm run dev -- --host 0.0.0.0"
     ports:
       - "5173:5173"
@@ -20,6 +23,9 @@ services:
     build:
       context: ./backend
       target: development
+      args:
+        UID: ${HOST_UID:-1000}
+        GID: ${HOST_GID:-1000}
     container_name: bazar_core_api
     command: sh -c "npx nodemon --exec node --watch apps/core-api --ext js apps/core-api/index.js"
     ports:
@@ -49,6 +55,9 @@ services:
     build:
       context: ./backend
       target: development
+      args:
+        UID: ${HOST_UID:-1000}
+        GID: ${HOST_GID:-1000}
     container_name: bazar_auth_service
     command: sh -c "npx prisma migrate deploy --schema apps/auth-service/prisma/schema.prisma && npx prisma migrate deploy --schema apps/core-api/prisma/schema.prisma && node apps/auth-service/seed/seed.js && node --watch apps/auth-service/index.js"
     ports:
