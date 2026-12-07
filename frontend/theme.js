@@ -11,6 +11,7 @@ export const colors = {
   blush: "#F7E9EC",
   border: "#D9C8D3",
   hairline: "#EADFE6",
+  
 };
 
 const theme = createTheme({
