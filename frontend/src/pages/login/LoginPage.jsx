@@ -10,13 +10,11 @@ import {
   Typography,
 } from "@mui/material";
 import { useLogin } from "../../api/auth.api";
-import { useRedirectIfAuthenticated } from "../../api/session";
 import AuthCard from "../../components/AuthCard";
 import AuthLayout from "../../components/AuthLayout";
 import EmailField from "../../components/EmailField";
 import GoogleButton from "../../components/GoogleButton";
 import PasswordField from "../../components/PasswordField";
-import RouteLoader from "../../components/RouteLoader";
 
 function LoginCard() {
   const [show, setShow] = useState(false);
@@ -25,15 +23,15 @@ function LoginCard() {
   const [serverError, setServerError] = useState("");
   const login = useLogin();
 
-  const handleChange = (event) => {
-    const { name, value } = event.target;
+  const handleChange = (e) => {
+    const { name, value } = e.target;
     setForm((current) => ({ ...current, [name]: value }));
     setErrors((current) => ({ ...current, [name]: undefined }));
     setServerError("");
   };
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
+  const handleSubmit = async (e) => {
+    e.preventDefault();
 
     const nextErrors = {};
     if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) {
@@ -52,7 +50,7 @@ function LoginCard() {
         email: form.email.trim(),
         password: form.password,
       });
-      window.location.replace("/home/");
+      window.location.assign("/");
     } catch (error) {
       setServerError(
         error?.message || "Something went wrong. Please try again.",
@@ -145,12 +143,6 @@ function LoginCard() {
 }
 
 export default function LoginPage() {
-  const { isLoading, isAuthenticated } = useRedirectIfAuthenticated();
-
-  if (isLoading || isAuthenticated) {
-    return <RouteLoader />;
-  }
-
   return (
     <AuthLayout
       chip="YOUR LOCAL PRICE ADVANTAGE"

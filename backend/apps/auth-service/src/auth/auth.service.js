@@ -41,10 +41,10 @@ export class AuthService {
     }
 
     const role = await this.prisma.role.findUnique({
-      where: { name: 'customer' },
+      where: { name: 'member' },
     });
     if (!role) {
-      throw new Error('Default customer role is not configured');
+      throw new Error('Default member role is not configured');
     }
 
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);

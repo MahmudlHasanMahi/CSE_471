@@ -28,15 +28,19 @@ services:
       - ./backend:/app:z
       - backend_node_modules:/app/node_modules
       - ./frontend/dist:/app/public:ro,z
+    env_file:
+      - ./.env
     environment:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@database:5432/bazar_db
       CORE_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@database:5432/bazar_db?schema=core
       AUTH_SERVICE_URL: http://auth-service:3001
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
       INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET}
       PUBLIC_DIR: /app/public
       VITE_CORE_API_URL: http://localhost:3000
       VITE_AUTH_API_URL: http://localhost:3001
+
     depends_on:
       database:
         condition: service_healthy
@@ -52,6 +56,8 @@ services:
     volumes:
       - ./backend:/app:z
       - backend_node_modules:/app/node_modules
+    env_file:
+      - ./.env
     environment:
       PORT: 3001
       AUTH_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@database:5432/bazar_db?schema=auth

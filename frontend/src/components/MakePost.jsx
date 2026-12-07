@@ -1,0 +1,1108 @@
+import { useState } from "react";
+import {
+  Avatar,
+  Box,
+  Button,
+  Divider,
+  IconButton,
+  InputAdornment,
+  MenuItem,
+  Paper,
+  Tooltip,
+  TextField,
+  Typography,
+  Alert,
+  CircularProgress,
+} from "@mui/material";
+import { alpha } from "@mui/material/styles";
+import AddIcon from "@mui/icons-material/Add";
+import RemoveIcon from "@mui/icons-material/Remove";
+import CheckIcon from "@mui/icons-material/Check";
+import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
+import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
+import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
+import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import ShopLocationStep from "./ShopLocation";
+import ReviewStep from "./ReviewStep";
+import { colors } from "../../theme";
+import { useScanReceipt } from "../api/post.api";
+
+const STEPS = ["Receipt & details", "Shop & location", "Review & submit"];
+const CATEGORIES = [
+  "Grocery",
+  "Vegetables",
+  "Fruits",
+  "Meat & Fish",
+  "Household",
+];
+const UNITS = ["kg", "g", "L", "ml", "pcs", "dozen", "pack"];
+const CHECKLIST = [
+  "Check product and price details",
+  "Confirm the shop name",
+  "Add the purchase location",
+  "Review your receipt information",
+];
+const MAX_ITEMS = 20;
+
+const taka = (n) => `৳${n.toFixed(2)}`;
+
+const trim = (v) => (v ?? "").toString().trim();
+
+/* ---------- product items ---------- */
+
+const makeId = () =>
+  globalThis.crypto?.randomUUID?.() ??
+  `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+// One product line in the post. Each has a stable `id` used as the React key
+// and as the key for its validation errors.
+const newItem = (overrides = {}) => ({
+  id: makeId(),
+  name: "",
+  category: "",
+  sizeValue: "",
+  sizeUnit: "kg",
+  qty: "1",
+  price: "",
+  ...overrides,
+});
+
+const itemTotal = (item) => (Number(item.qty) || 0) * (Number(item.price) || 0);
+
+const validateItem = (item) => {
+  const e = {};
+  if (!trim(item.name)) e.name = "Product name is required";
+  if (!trim(item.category)) e.category = "Category is required";
+  if (
+    trim(item.qty) === "" ||
+    Number.isNaN(Number(item.qty)) ||
+    Number(item.qty) < 1
+  )
+    e.qty = "Quantity is required";
+  if (
+    trim(item.price) === "" ||
+    Number.isNaN(Number(item.price)) ||
+    Number(item.price) < 0
+  )
+    e.price = "Unit price is required";
+  return e;
+};
+
+// Errors for step 0 look like: { date?, items?: { [itemId]: { name?, category?, qty?, price? } } }
+
+const validateStep = (step, form) => {
+  const errors = {};
+  if (step === 0) {
+    if (!trim(form.date)) errors.date = "Purchase date is required";
+
+    const itemErrors = {};
+    form.items.forEach((item) => {
+      const e = validateItem(item);
+      if (Object.keys(e).length) itemErrors[item.id] = e;
+    });
+    if (Object.keys(itemErrors).length) errors.items = itemErrors;
+  } else if (step === 1) {
+    if (!trim(form.shop)) errors.shop = "Shop name is required";
+  }
+  return errors;
+};
+
+// Local date as YYYY-MM-DD (what <input type="date"> expects)
+const today = () => new Date().toLocaleDateString("en-CA");
+
+// "2026-11-18" -> "18 Nov 2026" (for the summary card)
+const formatDate = (iso) =>
+  iso
+    ? new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })
+    : "—";
+
+// date, notes, shop and location belong to the whole post.
+// Everything about a single product lives inside `items`.
+const getInitialForm = () => ({
+  date: today(),
+  notes: "None",
+  shop: "Karim General Store",
+  location: "Mirpur 10, Dhaka",
+  items: [
+    newItem({
+      name: "Miniket rice",
+      category: "Grocery",
+      sizeValue: "1",
+      sizeUnit: "kg",
+      qty: "2",
+      price: "72",
+    }),
+  ],
+});
+
+/* ---------- small reusable pieces ---------- */
+
+const Field = ({ label, children }) => (
+  <Box>
+    <Typography variant="body2" fontWeight={700} mb={0.75}>
+      {label}
+    </Typography>
+    {children}
+  </Box>
+);
+
+const CardHeader = ({ title, subtitle, tag }) => (
+  <>
+    <Box
+      sx={{
+        p: 3,
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "flex-start",
+      }}
+    >
+      <Box>
+        <Typography variant="h6" fontWeight={700}>
+          {title}
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          {subtitle}
+        </Typography>
+      </Box>
+      <Typography
+        variant="caption"
+        color="text.secondary"
+        fontWeight={700}
+        letterSpacing={1}
+      >
+        {tag}
+      </Typography>
+    </Box>
+    <Divider />
+  </>
+);
+
+// Number input with − / + buttons. `integer` blocks decimals; `min` is the lowest allowed value.
+const NumberField = ({
+  value,
+  onChange,
+  integer = false,
+  min = 0,
+  error = false,
+  helperText = "",
+}) => {
+  const step = (d) => onChange(String(Math.max(min, (Number(value) || 0) + d)));
+  const clean = (v) => v.replace(integer ? /\D/g : /[^\d.]/g, "");
+  const btn = {
+    width: 26,
+    height: 26,
+    ml: 0.75,
+    border: `1px solid ${colors.border}`,
+    borderRadius: 1.5,
+    color: "primary.main",
+  };
+  return (
+    <TextField
+      fullWidth
+      value={value}
+      onChange={(e) => onChange(clean(e.target.value))}
+      onBlur={() => {
+        if (trim(value) !== "")
+          onChange(String(Math.max(min, Number(value) || 0)));
+      }}
+      error={error}
+      helperText={helperText}
+      inputProps={{ inputMode: integer ? "numeric" : "decimal" }}
+      InputProps={{
+        endAdornment: (
+          <InputAdornment position="end">
+            <IconButton sx={btn} onClick={() => step(-1)}>
+              <RemoveIcon sx={{ fontSize: 14 }} />
+            </IconButton>
+            <IconButton sx={btn} onClick={() => step(1)}>
+              <AddIcon sx={{ fontSize: 14 }} />
+            </IconButton>
+          </InputAdornment>
+        ),
+      }}
+    />
+  );
+};
+
+// Package size = a number + a unit picked from a list (e.g. "500" + "g")
+const UnitField = ({ value, unit, onValueChange, onUnitChange }) => (
+  <Box sx={{ display: "grid", gridTemplateColumns: "1fr 120px", gap: 1 }}>
+    <TextField
+      value={value}
+      onChange={(e) => onValueChange(e.target.value.replace(/[^\d.]/g, ""))}
+      inputProps={{ inputMode: "decimal" }}
+    />
+    <TextField
+      select
+      value={unit}
+      onChange={(e) => onUnitChange(e.target.value)}
+    >
+      {UNITS.map((u) => (
+        <MenuItem key={u} value={u}>
+          {u}
+        </MenuItem>
+      ))}
+    </TextField>
+  </Box>
+);
+
+/* ---------- page sections ---------- */
+
+// Steps before `active` are "done": green circle with a check, and clickable to go back
+const StepTabs = ({ active = 0, onSelect }) => (
+  <Box
+    sx={{
+      display: "grid",
+      gridTemplateColumns: { xs: "1fr", md: "repeat(3, 1fr)" },
+      gap: 2,
+      mb: 4,
+    }}
+  >
+    {STEPS.map((label, i) => {
+      const isActive = i === active;
+      const isDone = i < active;
+      return (
+        <Paper
+          key={label}
+          variant="outlined"
+          onClick={isDone ? () => onSelect(i) : undefined}
+          sx={{
+            px: 2,
+            py: 1.5,
+            display: "flex",
+            alignItems: "center",
+            gap: 1.5,
+            cursor: isDone ? "pointer" : "default",
+            bgcolor: isActive ? alpha(colors.plum, 0.05) : "background.paper",
+            borderColor: isActive ? colors.plumSoft : "divider",
+          }}
+        >
+          <Avatar
+            sx={{
+              width: 28,
+              height: 28,
+              fontSize: 13,
+              fontWeight: 700,
+              bgcolor: isDone
+                ? "success.main"
+                : isActive
+                  ? "primary.main"
+                  : colors.hairline,
+              color: isDone || isActive ? "#fff" : "text.secondary",
+            }}
+          >
+            {isDone ? <CheckIcon sx={{ fontSize: 16 }} /> : i + 1}
+          </Avatar>
+          <Typography
+            variant="body2"
+            fontWeight={600}
+            color={isActive || isDone ? "text.primary" : "text.secondary"}
+          >
+            {label}
+          </Typography>
+        </Paper>
+      );
+    })}
+  </Box>
+);
+
+const MAX_SIZE = 10 * 1024 * 1024; // 10 MB
+const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+const ReceiptCard = ({ onExtracted }) => {
+  const scan = useScanReceipt();
+  const [fileError, setFileError] = useState("");
+
+  const handleFile = (file) => {
+    if (!file) return;
+
+    if (!ALLOWED_TYPES.includes(file.type)) {
+      setFileError("Please choose a JPG, PNG or WEBP image.");
+      return;
+    }
+    if (file.size > MAX_SIZE) {
+      setFileError("The file is larger than 10 MB.");
+      return;
+    }
+
+    setFileError("");
+    scan.mutate(file, { onSuccess: onExtracted });
+  };
+
+  const error = fileError || scan.error?.message;
+
+  return (
+    <Paper variant="outlined">
+      <CardHeader
+        title="Purchase receipt"
+        subtitle="Upload a receipt and let AI help fill in the details."
+        tag="OPTIONAL"
+      />
+      <Box sx={{ p: 3 }}>
+        <Box
+          component="label"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            handleFile(e.dataTransfer.files?.[0]);
+          }}
+          sx={{
+            display: "block",
+            py: 5,
+            textAlign: "center",
+            cursor: scan.isPending ? "progress" : "pointer",
+            border: `1.5px dashed ${colors.border}`,
+            borderRadius: 1,
+            bgcolor: alpha(colors.blush, 0.4),
+          }}
+        >
+          <input
+            hidden
+            type="file"
+            accept={ALLOWED_TYPES.join(",")}
+            disabled={scan.isPending}
+            onChange={(e) => {
+              handleFile(e.target.files?.[0]);
+              e.target.value = ""; // lets the same file be chosen again
+            }}
+          />
+
+          {scan.isPending ? (
+            <>
+              <CircularProgress size={32} />
+              <Typography sx={{ fontWeight: 700 }} mt={1}>
+                Reading your receipt…
+              </Typography>
+            </>
+          ) : (
+            <>
+              <ReceiptLongOutlinedIcon sx={{ fontSize: 36 }} />
+              <Typography sx={{ fontWeight: 700 }} mt={1}>
+                Drop your receipt image here
+              </Typography>
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                sx={{ mt: "10px" }}
+              >
+                or browse files from your device
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                JPG, PNG or WEBP · Maximum 10 MB
+              </Typography>
+            </>
+          )}
+        </Box>
+
+        {error && (
+          <Alert severity="error" sx={{ mt: 2 }}>
+            {error}
+          </Alert>
+        )}
+
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          display="block"
+          mt={2}
+        >
+          ✦ AI assisted entry. Receipt details can be extracted automatically.
+          Please review the suggested values and correct anything that does not
+          look right before submitting.
+        </Typography>
+      </Box>
+    </Paper>
+  );
+};
+
+// One product inside the "Purchase information" card
+const ProductCard = ({
+  item,
+  index,
+  errors = {},
+  canRemove,
+  canAdd,
+  onChange,
+  onDuplicate,
+  onRemove,
+}) => {
+  const change = (key) => (value) => onChange(item.id, key, value);
+  const text = (key) => (e) => change(key)(e.target.value);
+
+  return (
+    <Paper
+      variant="outlined"
+      sx={{ p: 2.5, display: "grid", gap: 2.5, bgcolor: "background.default" }}
+    >
+      <Box
+        sx={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: 1,
+        }}
+      >
+        <Typography fontWeight={700} fontSize={16} noWrap>
+          Product {index + 1}
+          {trim(item.name) ? ` · ${trim(item.name)}` : ""}
+        </Typography>
+        <Box sx={{ display: "flex", flexShrink: 0 }}>
+          <Tooltip title="Duplicate this product">
+            <span>
+              <IconButton
+                size="small"
+                disabled={!canAdd}
+                onClick={() => onDuplicate(item.id)}
+                aria-label={`Duplicate product ${index + 1}`}
+              >
+                <ContentCopyIcon fontSize="small" />
+              </IconButton>
+            </span>
+          </Tooltip>
+          <Tooltip
+            title={
+              canRemove
+                ? "Remove this product"
+                : "At least one product is required"
+            }
+          >
+            <span>
+              <IconButton
+                size="small"
+                disabled={!canRemove}
+                onClick={() => onRemove(item.id)}
+                aria-label={`Remove product ${index + 1}`}
+              >
+                <DeleteOutlinedIcon fontSize="small" />
+              </IconButton>
+            </span>
+          </Tooltip>
+        </Box>
+      </Box>
+
+      <Field label="Product name *">
+        <TextField
+          fullWidth
+          value={item.name}
+          onChange={text("name")}
+          error={!!errors.name}
+          helperText={errors.name || ""}
+        />
+      </Field>
+
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
+          gap: 2.5,
+        }}
+      >
+        <Field label="Category *">
+          <TextField
+            select
+            fullWidth
+            value={item.category}
+            onChange={text("category")}
+            error={!!errors.category}
+            helperText={errors.category || ""}
+          >
+            {CATEGORIES.map((c) => (
+              <MenuItem key={c} value={c}>
+                {c}
+              </MenuItem>
+            ))}
+          </TextField>
+        </Field>
+        <Field label="Unit / package size">
+          <UnitField
+            value={item.sizeValue}
+            unit={item.sizeUnit}
+            onValueChange={change("sizeValue")}
+            onUnitChange={change("sizeUnit")}
+          />
+        </Field>
+
+        <Field label="Quantity *">
+          <NumberField
+            integer
+            min={1}
+            value={item.qty}
+            onChange={change("qty")}
+            error={!!errors.qty}
+            helperText={errors.qty || ""}
+          />
+        </Field>
+        <Field label="Unit price (৳) *">
+          <NumberField
+            value={item.price}
+            onChange={change("price")}
+            error={!!errors.price}
+            helperText={errors.price || ""}
+          />
+        </Field>
+      </Box>
+
+      <Typography variant="caption" color="text.secondary">
+        Subtotal: <strong>{taka(itemTotal(item))}</strong> (quantity × unit
+        price)
+      </Typography>
+    </Paper>
+  );
+};
+
+const SummaryCard = ({ form, total }) => {
+  const filled = form.items.filter((i) => trim(i.name));
+  const rows = [
+    ["Shop", form.shop || "—"],
+    ["Purchase date", formatDate(form.date)],
+  ];
+  return (
+    <Paper variant="outlined" sx={{ p: 3 }}>
+      <Typography fontWeight={700} fontSize={17} mb={1}>
+        Purchase summary
+      </Typography>
+
+      {filled.length === 0 ? (
+        <>
+          <Typography variant="body2" color="text.secondary" py={1.5}>
+            Products you add will appear here.
+          </Typography>
+          <Divider />
+        </>
+      ) : (
+        filled.map((item) => (
+          <Box key={item.id}>
+            <Box
+              sx={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "flex-start",
+                gap: 2,
+                py: 1.5,
+              }}
+            >
+              <Box sx={{ minWidth: 0 }}>
+                <Typography variant="body2" fontWeight={600} noWrap>
+                  {item.name}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {item.qty || 0} × {item.sizeValue || "—"} {item.sizeUnit} ·{" "}
+                  {taka(Number(item.price) || 0)} each
+                </Typography>
+              </Box>
+              <Typography variant="body2" fontWeight={600}>
+                {taka(itemTotal(item))}
+              </Typography>
+            </Box>
+            <Divider />
+          </Box>
+        ))
+      )}
+
+      {rows.map(([label, value]) => (
+        <Box key={label}>
+          <Box
+            sx={{ display: "flex", justifyContent: "space-between", py: 1.5 }}
+          >
+            <Typography variant="body2" color="text.secondary">
+              {label}
+            </Typography>
+            <Typography variant="body2" fontWeight={600}>
+              {value}
+            </Typography>
+          </Box>
+          <Divider />
+        </Box>
+      ))}
+      <Box
+        sx={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          pt: 2,
+        }}
+      >
+        <Typography variant="body2" fontWeight={700}>
+          Purchase total ({form.items.length}{" "}
+          {form.items.length === 1 ? "product" : "products"})
+        </Typography>
+        <Typography fontSize={26} fontWeight={800}>
+          {taka(total)}
+        </Typography>
+      </Box>
+    </Paper>
+  );
+};
+
+const ChecklistCard = () => (
+  <Paper variant="outlined" sx={{ p: 3 }}>
+    <Typography fontWeight={700} fontSize={17} mb={1.5}>
+      Before you submit
+    </Typography>
+    {CHECKLIST.map((item) => (
+      <Box
+        key={item}
+        sx={{ display: "flex", alignItems: "center", gap: 1, py: 0.75 }}
+      >
+        <CheckIcon sx={{ fontSize: 16, color: "text.secondary" }} />
+        <Typography variant="body2" color="text.secondary">
+          {item}
+        </Typography>
+      </Box>
+    ))}
+  </Paper>
+);
+
+const HelpCard = () => (
+  <Paper
+    variant="outlined"
+    sx={{
+      p: 2.5,
+      bgcolor: alpha(colors.yellow, 0.1),
+      borderColor: alpha(colors.yellowDark, 0.7),
+    }}
+  >
+    <Typography
+      variant="body2"
+      fontWeight={700}
+      sx={{ color: "#6B4A00" }}
+      mb={0.5}
+    >
+      ✦ Help improve local price data
+    </Typography>
+    <Typography variant="body2" color="text.secondary">
+      Your purchase post helps nearby customers understand current prices.
+      Receipt scanning is only a shortcut — you stay in control and can edit
+      every field before submitting.
+    </Typography>
+  </Paper>
+);
+
+/* ---------- page ---------- */
+
+export default function MakePost() {
+  const [step, setStep] = useState(0); // 0 = details, 1 = shop & location, 2 = review
+  const [form, setForm] = useState(getInitialForm);
+  const [submitted, setSubmitted] = useState(false);
+  const [errors, setErrors] = useState({});
+
+  // Post-level fields: date, notes, shop, location
+  const set = (key) => (value) => {
+    setForm((f) => ({ ...f, [key]: value }));
+    setErrors((e) => ({ ...e, [key]: undefined }));
+  };
+  const onText = (key) => (e) => set(key)(e.target.value);
+
+  // Product-level fields
+  const updateItem = (id, key, value) => {
+    setForm((f) => ({
+      ...f,
+      items: f.items.map((it) => (it.id === id ? { ...it, [key]: value } : it)),
+    }));
+    // Clear only this product's error for this field
+    setErrors((e) => {
+      if (!e.items?.[id]?.[key]) return e;
+      const { [key]: _cleared, ...rest } = e.items[id];
+      const items = { ...e.items };
+      if (Object.keys(rest).length) items[id] = rest;
+      else delete items[id];
+      return { ...e, items: Object.keys(items).length ? items : undefined };
+    });
+  };
+
+  const addItem = () =>
+    setForm((f) =>
+      f.items.length >= MAX_ITEMS
+        ? f
+        : { ...f, items: [...f.items, newItem()] },
+    );
+
+  const duplicateItem = (id) =>
+    setForm((f) => {
+      if (f.items.length >= MAX_ITEMS) return f;
+      const index = f.items.findIndex((it) => it.id === id);
+      if (index === -1) return f;
+      const { id: _oldId, ...fields } = f.items[index];
+      const items = [...f.items];
+      items.splice(index + 1, 0, newItem(fields)); // gets a fresh id
+      return { ...f, items };
+    });
+
+  const removeItem = (id) => {
+    setForm((f) =>
+      f.items.length <= 1
+        ? f
+        : { ...f, items: f.items.filter((it) => it.id !== id) },
+    );
+    setErrors((e) => {
+      if (!e.items?.[id]) return e;
+      const items = { ...e.items };
+      delete items[id];
+      return { ...e, items: Object.keys(items).length ? items : undefined };
+    });
+  };
+
+  const total = form.items.reduce((sum, it) => sum + itemTotal(it), 0);
+
+  const goNext = (fromStep) => {
+    const stepErrors = validateStep(fromStep, form);
+    setErrors(stepErrors);
+    if (Object.keys(stepErrors).length === 0) setStep(fromStep + 1);
+  };
+
+  const goToStep = (target) => {
+    setErrors({});
+    setStep(target);
+  };
+
+  // Data shown on the review step; `step` is the step the Edit button goes back to.
+  // One section per product, then the post-level details.
+  const reviewSections = [
+    ...form.items.map((item, i) => ({
+      title: `Product ${i + 1}`,
+      step: 0,
+      rows: [
+        ["Product", item.name],
+        ["Category", item.category],
+        ["Package size", `${item.sizeValue || "—"} ${item.sizeUnit}`],
+        ["Quantity", item.qty],
+        ["Unit price", taka(Number(item.price) || 0)],
+        ["Subtotal", taka(itemTotal(item))],
+      ],
+    })),
+    {
+      title: "Purchase details",
+      step: 0,
+      rows: [
+        ["Products", form.items.length],
+        ["Total amount", taka(total)],
+        ["Purchase date", formatDate(form.date)],
+        ["Notes", form.notes || "—"],
+      ],
+    },
+    {
+      title: "Shop & location",
+      step: 1,
+      rows: [
+        ["Shop", form.shop || "—"],
+        ["Location", form.location || "—"],
+      ],
+    },
+  ];
+
+  const handleSubmit = () => {
+    const allErrors = { ...validateStep(0, form), ...validateStep(1, form) };
+    if (Object.keys(allErrors).length > 0) {
+      setErrors(allErrors);
+      // A product with errors lives on step 0, so take the person back there
+      if (allErrors.items || allErrors.date) setStep(0);
+      else setStep(1);
+      return;
+    }
+    const payload = {
+      date: form.date,
+      notes: form.notes,
+      shop: form.shop,
+      location: form.location,
+      total,
+      items: form.items.map(({ id, ...rest }) => ({
+        ...rest,
+        qty: Number(rest.qty),
+        price: Number(rest.price),
+        total: itemTotal({ qty: rest.qty, price: rest.price }),
+      })),
+    };
+    // TODO: send `payload` to your API here
+    console.log(payload);
+    setSubmitted(true);
+  };
+
+  const startNewPost = () => {
+    setForm(getInitialForm());
+    setStep(0);
+    setSubmitted(false);
+    setErrors({});
+  };
+
+  return (
+    <Box sx={{ minHeight: "100vh", bgcolor: "background.default", pb: 6 }}>
+      <Box sx={{ maxWidth: 1240, mx: "auto", px: 3, pt: 5 }}>
+        {/* Page title */}
+        <Box
+          sx={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "flex-start",
+          }}
+        >
+          <Box>
+            <Typography
+              sx={{
+                fontSize: 12,
+                fontWeight: 800,
+                letterSpacing: "0.02em",
+                lineHeight: 1.5,
+                color: "text.secondary",
+                mb: 1.5,
+              }}
+            >
+              COMMUNITY CONTRIBUTIONS
+            </Typography>
+            <Typography
+              component="h1"
+              sx={{
+                fontSize: 35,
+                fontWeight: 800,
+                letterSpacing: "-0.02em",
+                lineHeight: 1.2,
+              }}
+            >
+              Create a Purchase Post
+            </Typography>
+            <Typography
+              sx={{
+                fontSize: 17,
+                lineHeight: 1.5,
+                color: "text.secondary",
+                mt: 1.5,
+                mb: 3,
+              }}
+            >
+              Share what you bought, where you bought it, and help others
+              compare local prices. You can add several products from the same
+              shop in one post.
+            </Typography>
+          </Box>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            fontWeight={600}
+            sx={{ mt: 3.5 }}
+          >
+            Example post · Not submitted
+          </Typography>
+        </Box>
+
+        <StepTabs
+          active={submitted ? STEPS.length : step}
+          onSelect={(i) => !submitted && goToStep(i)}
+        />
+
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: { xs: "1fr", md: "1fr 400px" },
+            gap: 3,
+            alignItems: "start",
+          }}
+        >
+          {/* Left column: changes with the step */}
+          <Box sx={{ display: "grid", gap: 3 }}>
+            {step === 0 && (
+              <>
+                <ReceiptCard
+                  onExtracted={(data) => {
+                    console.log("from Gemini:", data); // test: should print the object you pasted
+                    setForm((old) => ({ ...old, ...data }));
+                  }}
+                />
+
+                <Paper variant="outlined">
+                  <CardHeader
+                    title="Purchase information"
+                    subtitle="Enter or edit the details of your purchase."
+                    tag="* REQUIRED"
+                  />
+                  <Box sx={{ p: 3, display: "grid", gap: 2.5 }}>
+                    <Typography fontWeight={700} fontSize={17}>
+                      1&nbsp;&nbsp;What did you purchase?
+                    </Typography>
+
+                    <Box sx={{ maxWidth: { sm: 280 } }}>
+                      <Field label="Purchase date *">
+                        <TextField
+                          fullWidth
+                          type="date"
+                          value={form.date}
+                          onChange={onText("date")}
+                          inputProps={{ max: today() }}
+                          error={!!errors.date}
+                          helperText={errors.date || ""}
+                        />
+                      </Field>
+                    </Box>
+
+                    {form.items.map((item, i) => (
+                      <ProductCard
+                        key={item.id}
+                        item={item}
+                        index={i}
+                        errors={errors.items?.[item.id]}
+                        canRemove={form.items.length > 1}
+                        canAdd={form.items.length < MAX_ITEMS}
+                        onChange={updateItem}
+                        onDuplicate={duplicateItem}
+                        onRemove={removeItem}
+                      />
+                    ))}
+
+                    <Button
+                      variant="outlined"
+                      startIcon={<AddIcon />}
+                      onClick={addItem}
+                      disabled={form.items.length >= MAX_ITEMS}
+                      sx={{
+                        height: 44,
+                        justifySelf: "start",
+                        color: "primary.main",
+                        borderColor: "divider",
+                        bgcolor: "background.paper",
+                      }}
+                    >
+                      Add another product
+                    </Button>
+                    {form.items.length >= MAX_ITEMS && (
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        mt={-1.5}
+                      >
+                        You can add up to {MAX_ITEMS} products per post.
+                      </Typography>
+                    )}
+
+                    <Divider />
+
+                    <Box sx={{ maxWidth: { sm: 280 } }}>
+                      <Field label="Total amount (৳)">
+                        <TextField
+                          fullWidth
+                          value={taka(total)}
+                          InputProps={{ readOnly: true }}
+                        />
+                      </Field>
+                    </Box>
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      mt={-1.5}
+                    >
+                      Calculated from each product's quantity × unit price.
+                    </Typography>
+
+                    <Field label="Additional notes (optional)">
+                      <TextField
+                        fullWidth
+                        multiline
+                        rows={3}
+                        value={form.notes}
+                        onChange={onText("notes")}
+                        sx={{ "& .MuiOutlinedInput-root": { height: "auto" } }}
+                      />
+                    </Field>
+                  </Box>
+                </Paper>
+
+                {/* Actions */}
+                <Box
+                  sx={{ display: "flex", justifyContent: "flex-end", gap: 1.5 }}
+                >
+                  <Button
+                    variant="outlined"
+                    onClick={() => {
+                      setForm(getInitialForm());
+                      setErrors({});
+                    }}
+                    sx={{
+                      height: 44,
+                      color: "primary.main",
+                      borderColor: "divider",
+                      bgcolor: "background.paper",
+                    }}
+                  >
+                    Reset example
+                  </Button>
+                  <Button
+                    variant="contained"
+                    endIcon={<ArrowForwardIcon />}
+                    onClick={() => goNext(0)}
+                    sx={{ height: 44 }}
+                  >
+                    Continue to shop & location
+                  </Button>
+                </Box>
+              </>
+            )}
+
+            {step === 1 && (
+              <ShopLocationStep
+                form={form}
+                onChange={(key, value) => set(key)(value)}
+                onBack={() => goToStep(0)}
+                onNext={() => goNext(1)}
+                shopError={errors.shop}
+              />
+            )}
+
+            {step === 2 && !submitted && (
+              <ReviewStep
+                sections={reviewSections}
+                onEdit={goToStep}
+                onBack={() => goToStep(1)}
+                onSubmit={handleSubmit}
+              />
+            )}
+
+            {submitted && (
+              <Paper variant="outlined" sx={{ p: 5, textAlign: "center" }}>
+                <Avatar
+                  sx={{
+                    width: 48,
+                    height: 48,
+                    mx: "auto",
+                    mb: 2,
+                    bgcolor: "success.main",
+                  }}
+                >
+                  <CheckIcon />
+                </Avatar>
+                <Typography fontWeight={700} fontSize={20}>
+                  Purchase post submitted
+                </Typography>
+                <Typography color="text.secondary" mt={1} mb={3}>
+                  {form.items.length === 1
+                    ? "Thanks for helping the community compare local prices."
+                    : `Thanks for sharing ${form.items.length} products with the community.`}
+                </Typography>
+                <Button variant="contained" onClick={startNewPost}>
+                  Post another purchase
+                </Button>
+              </Paper>
+            )}
+          </Box>
+
+          {/* Right column */}
+          <Box sx={{ display: "grid", gap: 3 }}>
+            <SummaryCard form={form} total={total} />
+            <ChecklistCard />
+            <HelpCard />
+          </Box>
+
+          <Typography
+            color="text.secondary"
+            display="block"
+            sx={{ textAlign: "center", fontSize: "0.8em" }}
+            mt={2}
+          >
+            By submitting, you confirm that the purchase information is accurate
+            to the best of your knowledge.
+          </Typography>
+        </Box>
+      </Box>
+    </Box>
+  );
+}

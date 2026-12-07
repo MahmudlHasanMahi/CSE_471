@@ -1,18 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import {
-  Box,
-  Button,
-  Chip,
-  IconButton,
-  Paper,
-  Stack,
-  Typography,
-} from "@mui/material";
+import { Box, Chip, IconButton, Paper, Stack, Typography } from "@mui/material";
 import { keyframes } from "@mui/material/styles";
 import StorefrontOutlined from "@mui/icons-material/StorefrontOutlined";
 import FavoriteBorder from "@mui/icons-material/FavoriteBorder";
-import ArrowForward from "@mui/icons-material/ArrowForward";
 import { colors as C } from "../../theme";
 
 const products = [

@@ -1,9 +1,17 @@
 import axios from "axios";
 
-const CORE_ORIGIN = (import.meta.env.VITE_CORE_API_URL || "").replace(/\/$/, "");
-const AUTH_ORIGIN = (import.meta.env.VITE_AUTH_API_URL || "").replace(/\/$/, "");
+const CORE_ORIGIN = (import.meta.env.VITE_CORE_API_URL || "").replace(
+  /\/$/,
+  "",
+);
+const AUTH_ORIGIN = (import.meta.env.VITE_AUTH_API_URL || "").replace(
+  /\/$/,
+  "",
+);
 const CORE_BASE_URL = CORE_ORIGIN ? `${CORE_ORIGIN}/api` : "/api";
-const AUTH_BASE_URL = AUTH_ORIGIN ? `${AUTH_ORIGIN}/auth` : `${CORE_BASE_URL}/auth`;
+const AUTH_BASE_URL = AUTH_ORIGIN
+  ? `${AUTH_ORIGIN}/auth`
+  : `${CORE_BASE_URL}/auth`;
 
 export const authApi = axios.create({
   baseURL: AUTH_BASE_URL,

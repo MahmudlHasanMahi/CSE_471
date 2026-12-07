@@ -7,7 +7,7 @@ import {
 @Injectable()
 @Dependencies()
 export class CoreProfilesClient {
-  // possible replacement with gRPC
+  // Internal API (possible replacement with gRPC)
   async createProfile({ id, name }) {
     const baseUrl = (
       process.env.CORE_SERVICE_URL || 'http://localhost:3000'
