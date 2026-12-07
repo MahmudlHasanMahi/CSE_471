@@ -14,29 +14,8 @@ function cookieOptions() {
   };
 }
 
-export function parseCookies(request) {
-  const header = request.headers?.cookie;
-  if (!header) return {};
-
-  return header.split(';').reduce((cookies, part) => {
-    const separator = part.indexOf('=');
-    if (separator < 0) return cookies;
-
-    const name = part.slice(0, separator).trim();
-    const value = part.slice(separator + 1).trim();
-    if (!name) return cookies;
-
-    try {
-      cookies[name] = decodeURIComponent(value);
-    } catch {
-      cookies[name] = value;
-    }
-    return cookies;
-  }, {});
-}
-
 export function readCookie(request, name) {
-  return parseCookies(request)[name] ?? null;
+  return request.cookies?.[name] ?? null;
 }
 
 export function setAuthCookies(response, session) {
@@ -49,8 +28,7 @@ export function setAuthCookies(response, session) {
 
   response.cookie(REFRESH_COOKIE, session.refreshToken, {
     ...options,
-    maxAge:
-      (session.refreshExpiresIn ?? DEFAULT_REFRESH_MAX_AGE) * 1000,
+    maxAge: (session.refreshExpiresIn ?? DEFAULT_REFRESH_MAX_AGE) * 1000,
   });
 }
 

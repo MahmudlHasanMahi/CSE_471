@@ -9,7 +9,6 @@ import {
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { BindRequest } from './bind-request.decorator';
-import { JwtAuthGuard } from './jwt-auth.guard';
 import {
   clearAuthCookies,
   readCookie,

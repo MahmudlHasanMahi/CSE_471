@@ -19,7 +19,7 @@ const ROLE_SEEDS = [
     },
   },
   {
-    name: 'customer',
+    name: 'member',
     permissions: {
       shops: { view: true },
       prices: { view: true },
