@@ -14,8 +14,6 @@ const NAV_ITEMS = [
   { label: "My Purchases", to: "/community/my-purchases" },
 ];
 
-// `to` counts as active on exact match; section roots only match exactly,
-// children match the section root path itself plus anything nested below it
 const isActive = (pathname, to) => {
   const cleanPath = pathname.replace(/\/+$/, "") || "/";
   const cleanTo = to.replace(/\/+$/, "") || "/";
@@ -117,6 +115,7 @@ const NavigationBar = () => {
           justifyContent: "space-between",
           alignItems: "center",
           position: "sticky",
+          zIndex: 99,
           top: "0px",
         }}
       >
@@ -166,8 +165,8 @@ const NavigationBar = () => {
         </Box>
 
         <Button
-          component={NavLink}
-          to="/seller"
+          component="a"
+          href="/seller"
           color="inherit"
           sx={{ color: "text.secondary" }}
           startIcon={<StorefrontOutlinedIcon />}

@@ -6,7 +6,7 @@ import process from "node:process";
 const page = (path) => fileURLToPath(new URL(path, import.meta.url));
 
 // Multi-page app sections that own client-side routes.
-const MPA_PAGES = ["home", "login", "register", "community"];
+const MPA_PAGES = ["home", "login", "register", "community", "seller"];
 
 // In MPA mode Vite has no SPA history fallback, so deep links like
 // /community/price-trends would 404. Rewrite them to the page's index.html
@@ -33,9 +33,15 @@ function mpaFallback() {
 
     const [section, ...rest] = segments;
     if (!MPA_PAGES.includes(section)) return next();
-    if (rest.length === 1 && rest[0] === "index.html") return next();
+    const sourceDirectory = section === "seller" ? "Seller" : section;
 
-    req.url = `/${section}/index.html${query}`;
+    if (rest.length === 1 && rest[0] === "index.html") {
+      if (sourceDirectory !== section)
+        req.url = `/${sourceDirectory}/index.html${query}`;
+      return next();
+    }
+
+    req.url = `/${sourceDirectory}/index.html${query}`;
     return next();
   };
 
@@ -69,6 +75,7 @@ export default defineConfig({
         login: page("./login/index.html"),
         register: page("./register/index.html"),
         community: page("./community/index.html"),
+        seller: page("./Seller/index.html"),
       },
     },
   },

@@ -1,10 +1,8 @@
 import { Box, Button, Paper, Stack, Typography } from "@mui/material";
 import { useLogout } from "../../api/auth.api";
-import { useRequireAuth } from "../../api/session";
 import RouteLoader from "../../components/RouteLoader";
 
 export default function Home() {
-  const session = useRequireAuth();
   const logout = useLogout();
 
   if (session.isLoading || session.isError || !session.data) {
