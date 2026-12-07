@@ -1,10 +1,4 @@
-import {
-  Controller,
-  Dependencies,
-  Get,
-  Post,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, Dependencies, Get, Post, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { BindRequest } from '../common/bind-request.decorator';
 import { ProfilesService } from './profiles.service';
@@ -20,13 +14,17 @@ export class ProfilesController {
   @UseGuards(JwtAuthGuard)
   @BindRequest()
   upsert(request) {
-    return this.profilesService.upsertCurrentProfile(request.user, request.body);
+    return this.profilesService.upsertCurrentProfile(
+      request.user,
+      request.body,
+    );
   }
 
   @Get('me')
   @UseGuards(JwtAuthGuard)
   @BindRequest()
-  me(request) {
-    return this.profilesService.getCurrentProfile(request.user);
+  async me(request) {
+    const profile = await this.profilesService.getCurrentProfile(request.user);
+    return { ...profile, role: request.user.role ?? null };
   }
 }
