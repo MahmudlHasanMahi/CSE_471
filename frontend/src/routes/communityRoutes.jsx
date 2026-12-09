@@ -1,7 +1,7 @@
 import Community from "../pages/community/Community";
 import MakePost from "../components/MakePost";
 import CommunityFeed from "../components/CommunityFeed";
-import Products from "../components/products";
+import Products from "../components/Products";
 const communityRoutes = [
   {
     path: "/community",
