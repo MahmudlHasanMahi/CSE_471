@@ -1,0 +1,13 @@
+output/
+
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Scrapy artifacts & local dumps
+*.log
+*.json
+*.csv
+*.jsonl
+*.xml
+homepage.html
