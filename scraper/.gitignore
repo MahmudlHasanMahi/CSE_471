@@ -3,6 +3,7 @@ output/
 __pycache__/
 *.py[cod]
 *$py.class
+.venv
 
 # Scrapy artifacts & local dumps
 *.log

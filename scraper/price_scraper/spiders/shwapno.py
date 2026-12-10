@@ -1,39 +1,32 @@
 """
 Scrape name / price / unit / minimum quantity for every product on
-https://www.shwapno.com/food  (the page lists all Food products via infinite scroll).
+https://www.shwapno.com/food (infinite scroll).
 
 Setup (once):
     pip install scrapy-playwright
     playwright install chromium
-
-Run:
-    scrapy runspider food_prices.py -O food_prices.json      # or .csv
-
-How it works:
-    Scrapy loads the page in a real (headless) Chromium via scrapy-playwright,
-    scrolls until no new product cards appear, then parses the final HTML with
-    normal Scrapy selectors.
 """
 import re
 from datetime import datetime, timezone
 
 import scrapy
 from playwright.async_api import TimeoutError as PlaywrightTimeout
-from scrapy import Selector
+from scrapy import Selector, signals
+from scrapy.crawler import CrawlerProcess
+from scrapy.signalmanager import dispatcher
+from scrapy.utils.project import get_project_settings
 
 START_URL = "https://www.shwapno.com/food"
-
-# A real product card has a price; loading placeholders (shimmer) don't.
 READY_CARD_CSS = "div.product-box:has(.active-price)"
 
-# --- tuning knobs for the scroll loop ---
-SCROLL_WAIT_MS = 8000   # how long to wait for new cards after each scroll
-PATIENCE = 3            # consecutive scrolls with no new cards before we stop
-MAX_SCROLLS = 2000      # hard safety cap
+# --- default tuning knobs for the scroll loop ---
+SCROLL_WAIT_MS = 8000
+PATIENCE = 3
+MAX_SCROLLS = 10
 
 
 def _should_abort(request):
-    """Skip images/fonts/media: we only need the text, and it makes scrolling much faster."""
+    """Skip images/fonts/media to speed up scrolling."""
     return request.resource_type in {"image", "media", "font"}
 
 
@@ -47,9 +40,8 @@ def parse_card(card, base_url):
     """Turn one .product-box selector into an item dict."""
     price_text = (card.css(".product-price .active-price::text").get() or "").strip()
 
-    # The other spans in .product-price: unit ("Per Piece") and min qty ("❨Min. 12 ❩")
     extras = [
-        " ".join(t.split())  # also collapses &nbsp;
+        " ".join(t.split())
         for t in card.xpath(
             "(.//*[contains(@class,'product-price')])[1]"
             "//span[not(contains(@class,'active-price'))]//text()"
@@ -61,7 +53,7 @@ def parse_card(card, base_url):
         m = re.search(r"Min\.?\s*(\d+(?:\.\d+)?)\s*([A-Za-z]*)", e, re.I)
         if m:
             min_qty = float(m.group(1)) if "." in m.group(1) else int(m.group(1))
-            min_qty_unit = m.group(2) or None  # None means plain pieces
+            min_qty_unit = m.group(2) or None
         elif unit is None:
             unit = e
 
@@ -71,10 +63,10 @@ def parse_card(card, base_url):
         "url": base_url.rstrip("/") + href if href and href.startswith("/") else href,
         "price": parse_price(price_text),
         "price_text": price_text,
-        "unit": unit,              # e.g. "Per Piece"
-        "min_qty": min_qty,        # e.g. 12, or 1
-        "min_qty_unit": min_qty_unit,  # e.g. "kg" for "Min. 1kg"; None = pieces
-        "price_block_raw": extras, # everything else shown next to the price, in case we need it
+        "unit": unit,
+        "min_qty": min_qty,
+        "min_qty_unit": min_qty_unit,
+        "price_block_raw": extras,
         "scraped_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
 
@@ -100,6 +92,10 @@ class FoodPricesSpider(scrapy.Spider):
         "LOG_LEVEL": "INFO",
     }
 
+    def __init__(self, max_scrolls=MAX_SCROLLS, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.max_scrolls = int(max_scrolls)
+
     async def start(self):
         yield scrapy.Request(
             START_URL,
@@ -124,7 +120,7 @@ class FoodPricesSpider(scrapy.Spider):
         seen = set()
         for card in Selector(text=html).css("div.product-box"):
             item = parse_card(card, "https://www.shwapno.com")
-            if item["price"] is None:  # placeholder / non-product card
+            if item["price"] is None:
                 continue
             key = item["url"] or item["name"]
             if key in seen:
@@ -139,9 +135,7 @@ class FoodPricesSpider(scrapy.Spider):
         last = await page.evaluate(count_js)
         max_seen, stale = last, 0
 
-        for i in range(MAX_SCROLLS):
-            # bring the last card into view, then nudge further down so the
-            # "load more" trigger (usually just below the list) is visible
+        for i in range(self.max_scrolls):
             await page.locator(READY_CARD_CSS).last.scroll_into_view_if_needed()
             await page.evaluate("window.scrollBy(0, window.innerHeight)")
             try:
@@ -164,7 +158,9 @@ class FoodPricesSpider(scrapy.Spider):
         if last < max_seen:
             self.logger.warning(
                 "Card count dropped from %d to %d: the list looks virtualized, "
-                "so reading the final HTML would miss items.", max_seen, last
+                "so reading the final HTML would miss items.",
+                max_seen,
+                last,
             )
 
     async def errback(self, failure):
@@ -172,3 +168,34 @@ class FoodPricesSpider(scrapy.Spider):
         if page:
             await page.close()
         self.logger.error("Request failed: %r", failure)
+
+
+def scrape_shwapno(max_scrolls=MAX_SCROLLS, output_file=None):
+    """Run FoodPricesSpider programmatically and return the scraped product dicts."""
+    items = []
+
+    def _collect_item(item, response, spider):
+        if spider.name == FoodPricesSpider.name:
+            items.append(dict(item))
+
+    # Apply custom_settings on the process so AsyncioSelectorReactor installs in time
+    settings = get_project_settings()
+    settings.setdict(FoodPricesSpider.custom_settings, priority="spider")
+
+    if output_file:
+        fmt = output_file.rsplit(".", 1)[-1].lower() if "." in output_file else "json"
+        settings.set(
+            "FEEDS",
+            {output_file: {"format": fmt, "overwrite": True}},
+            priority="cmdline",
+        )
+
+    dispatcher.connect(_collect_item, signal=signals.item_scraped)
+    try:
+        process = CrawlerProcess(settings=settings)
+        process.crawl(FoodPricesSpider, max_scrolls=max_scrolls)
+        process.start()
+    finally:
+        dispatcher.disconnect(_collect_item, signal=signals.item_scraped)
+
+    return items
