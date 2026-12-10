@@ -6,8 +6,8 @@ ARG GID=1000
 RUN deluser --remove-home node 2>/dev/null || true \
  && addgroup -g ${GID} app \
  && adduser -D -u ${UID} -G app app \
- && mkdir -p /app \
- && chown app:app /app
+ && mkdir -p /app /app/dist \
+ && chown app:app /app /app/dist
 
 WORKDIR /app
 USER app

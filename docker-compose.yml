@@ -11,7 +11,8 @@ services:
       - "5173:5173"
     volumes:
       - ./frontend:/app:z
-      - frontend_node_modules:/app/node_modules
+      - frontend_node_modules:/app/node_modules:z
+      - frontend_dist:/app/dist:z
     environment:
       VITE_CORE_API_URL: http://localhost:3000
       VITE_AUTH_API_URL: http://localhost:3001
@@ -32,23 +33,23 @@ services:
       - "3000:3000"
     volumes:
       - ./backend:/app:z
-      - backend_node_modules:/app/node_modules
-      - ./frontend/dist:/app/public:ro,z
+      - backend_node_modules:/app/node_modules:z
+      - frontend_dist:/app/public:ro,z
     env_file:
-      - ./.env
+      - path: ./.env
+        required: false
     environment:
-      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@database:5432/bazar_db
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?Copy .env.example to .env}@database:5432/bazar_db
       CORE_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@database:5432/bazar_db?schema=core
       AUTH_SERVICE_URL: http://auth-service:3001
-      GEMINI_API_KEY: ${GEMINI_API_KEY}
-      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
-      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Copy .env.example to .env}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:?Copy .env.example to .env}
       PUBLIC_DIR: /app/public
-      VITE_CORE_API_URL: http://localhost:3000
-      VITE_AUTH_API_URL: http://localhost:3001
-
     depends_on:
       database:
+        condition: service_healthy
+      auth-service:
         condition: service_healthy
 
   auth-service:
@@ -59,20 +60,27 @@ services:
         UID: ${HOST_UID:-1000}
         GID: ${HOST_GID:-1000}
     container_name: bazar_auth_service
-    command: sh -c "npx prisma migrate deploy --schema apps/auth-service/prisma/schema.prisma && npx prisma migrate deploy --schema apps/core-api/prisma/schema.prisma && node apps/auth-service/seed/seed.js && node --watch apps/auth-service/index.js"
+    command: >
+      sh -c "npx prisma generate --schema apps/auth-service/prisma/schema.prisma &&
+             npx prisma generate --schema apps/core-api/prisma/schema.prisma &&
+             npx prisma migrate deploy --schema apps/auth-service/prisma/schema.prisma &&
+             npx prisma migrate deploy --schema apps/core-api/prisma/schema.prisma &&
+             node apps/auth-service/seed/seed.js &&
+             node --watch apps/auth-service/index.js"
     ports:
       - "3001:3001"
     volumes:
       - ./backend:/app:z
-      - backend_node_modules:/app/node_modules
+      - backend_node_modules:/app/node_modules:z
     env_file:
-      - ./.env
+      - path: ./.env
+        required: false
     environment:
       PORT: 3001
-      AUTH_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@database:5432/bazar_db?schema=auth
+      AUTH_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?Copy .env.example to .env}@database:5432/bazar_db?schema=auth
       CORE_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@database:5432/bazar_db?schema=core
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
-      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Copy .env.example to .env}
       JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-900}
       JWT_REFRESH_TTL_SECONDS: ${JWT_REFRESH_TTL_SECONDS:-2592000}
       CORE_SERVICE_URL: http://core-api:3000
@@ -80,8 +88,12 @@ services:
     depends_on:
       database:
         condition: service_healthy
-      core-api:
-        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z localhost 3001"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 20s
 
   database:
     image: postgres:17
@@ -89,7 +101,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env}
       POSTGRES_DB: bazar_db
     ports:
       - "5432:5432"
@@ -105,3 +117,4 @@ volumes:
   postgres_data:
   frontend_node_modules:
   backend_node_modules:
+  frontend_dist:
