@@ -173,6 +173,7 @@ async function bootstrap() {
     if (!payload) return isPublicPage ? next() : res.redirect(LOGIN_PATH);
 
     const home = ROLE_HOME_PATHS[payload.role];
+
     if (isSameOrChildPath(path, home.replace(/\/$/, ''))) {
       return res.sendFile(resolve(PUBLIC_DIR, home.slice(1), 'index.html'));
     }
