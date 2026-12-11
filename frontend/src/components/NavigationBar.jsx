@@ -3,6 +3,7 @@ import { NavLink, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import StorefrontOutlinedIcon from "@mui/icons-material/StorefrontOutlined";
+import { Profile } from "./Profile";
 
 // Community section routes are nested under /community (see src/routes/communityRoutes.jsx)
 const NAV_ITEMS = [
@@ -71,29 +72,7 @@ const Header = () => (
           </Typography>
         </Box>
       </Box>
-
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-        <Button
-          variant="contained"
-          sx={{ height: 46, px: 2.5, borderRadius: 1 }}
-          startIcon={
-            <Avatar
-              sx={{
-                width: 30,
-                height: 30,
-                bgcolor: "secondary.main",
-                color: "primary.main",
-                fontSize: 14,
-                fontWeight: 700,
-              }}
-            >
-              K
-            </Avatar>
-          }
-        >
-          Karim Uddin
-        </Button>
-      </Box>
+      <Profile />
     </Box>
   </Box>
 );
