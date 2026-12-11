@@ -75,7 +75,7 @@ export default defineConfig({
         login: page("./login/index.html"),
         register: page("./register/index.html"),
         community: page("./community/index.html"),
-        seller: page("./Seller/index.html"),
+        seller: page("./seller/index.html"),
       },
     },
   },
