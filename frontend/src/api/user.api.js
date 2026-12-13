@@ -1,10 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { coreApi } from "./api";
 
-function errorMessage(err, fallback) {
-  const msg = err.response?.data?.message;
-  return Array.isArray(msg) ? msg[0] : msg || fallback;
-}
+import { errorMessage } from "../utils";
+
 
 // ---------- requests ----------
 async function fetchProfileRequest() {

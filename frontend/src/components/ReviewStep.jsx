@@ -1,9 +1,18 @@
 import { Box, Button, Divider, Paper, Typography } from "@mui/material";
+import Alert from "@mui/material/Alert";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import CircularProgress from "@mui/material/CircularProgress";
 
 // sections: [{ title, step, rows: [[label, value], ...] }]
 // onEdit(step) jumps back to that step
-export default function ReviewStep({ sections, onEdit, onBack, onSubmit }) {
+export default function ReviewStep({
+  sections,
+  onEdit,
+  onBack,
+  onSubmit,
+  submitting = false,
+  error,
+}) {
   return (
     <>
       <Paper variant="outlined">
@@ -67,11 +76,17 @@ export default function ReviewStep({ sections, onEdit, onBack, onSubmit }) {
       </Paper>
 
       {/* Actions */}
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {error}
+        </Alert>
+      )}
       <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1.5 }}>
         <Button
           variant="outlined"
           startIcon={<ArrowBackIcon />}
           onClick={onBack}
+          disabled={submitting}
           sx={{
             height: 44,
             color: "primary.main",
@@ -81,8 +96,18 @@ export default function ReviewStep({ sections, onEdit, onBack, onSubmit }) {
         >
           Back
         </Button>
-        <Button variant="contained" onClick={onSubmit} sx={{ height: 44 }}>
-          Submit post
+        <Button
+          variant="contained"
+          onClick={onSubmit}
+          disabled={submitting}
+          startIcon={
+            submitting ? (
+              <CircularProgress size={16} color="inherit" />
+            ) : undefined
+          }
+          sx={{ height: 44 }}
+        >
+          {submitting ? "Submitting…" : "Submit post"}
         </Button>
       </Box>
     </>

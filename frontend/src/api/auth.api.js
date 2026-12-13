@@ -1,10 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { authApi } from "./api";
-
-function errorMessage(err, fallback) {
-  const msg = err.response?.data?.message;
-  return Array.isArray(msg) ? msg[0] : msg || fallback;
-}
+import { errorMessage } from "../utils";
 
 // ---------- requests ---------- :)
 async function loginRequest({ email, password }) {

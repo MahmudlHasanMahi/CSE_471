@@ -1,10 +1,10 @@
 import axios from "axios";
 
-const CORE_ORIGIN = (import.meta.env.VITE_CORE_API_URL || "").replace(
+const CORE_ORIGIN = (import.meta.env.VITE_CORE_API_URL ).replace(
   /\/$/,
   "",
 );
-const AUTH_ORIGIN = (import.meta.env.VITE_AUTH_API_URL || "").replace(
+const AUTH_ORIGIN = (import.meta.env.VITE_AUTH_API_URL).replace(
   /\/$/,
   "",
 );

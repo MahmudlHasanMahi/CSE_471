@@ -1,10 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { coreApi } from "./api";
+import { errorMessage } from "../utils";
 
-function errorMessage(err, fallback) {
-  const msg = err.response?.data?.message;
-  return Array.isArray(msg) ? msg[0] : msg || fallback;
-}
 
 // ---------- requests ----------
 async function scanReceiptRequest(file) {
@@ -24,7 +21,22 @@ async function scanReceiptRequest(file) {
   }
 }
 
+async function createPostRequest(payload) {
+  try {
+    const { data } = await coreApi.post("/posts", payload);
+    return data;
+  } catch (err) {
+    throw new Error(errorMessage(err, "Could not submit the post."), {
+      cause: err,
+    });
+  }
+}
+
 // ---------- hooks ----------
 export function useScanReceipt() {
   return useMutation({ mutationFn: scanReceiptRequest });
+}
+
+export function useCreatePost() {
+  return useMutation({ mutationFn: createPostRequest });
 }
