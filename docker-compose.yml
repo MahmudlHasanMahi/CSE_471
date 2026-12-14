@@ -67,6 +67,7 @@ services:
              npx prisma migrate deploy --schema apps/auth-service/prisma/schema.prisma &&
              npx prisma migrate deploy --schema apps/core-api/prisma/schema.prisma &&
              node apps/auth-service/seed/seed.js &&
+             node apps/core-api/seed/seed.js &&
              node --watch apps/auth-service/index.js"
     ports:
       - "3001:3001"
