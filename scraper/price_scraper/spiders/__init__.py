@@ -8,7 +8,7 @@ except ImportError:
     from shwapno import FoodPricesSpider, scrape_shwapno
 
 
-def run_shwapno(max_scrolls=10, output_file=None):
+def run_shwapno(max_scrolls=2, output_file=None):
     """Scrape Shwapno products and return normalized rows."""
     raw_rows = scrape_shwapno(max_scrolls=max_scrolls)
     rows = normalize_rows(raw_rows)
@@ -17,7 +17,7 @@ def run_shwapno(max_scrolls=10, output_file=None):
         with open(output_file, "w", encoding="utf-8") as f:
             json.dump(rows, f, ensure_ascii=False, indent=2)
 
-    return rows
+    return rows # contains {name, price, unit}
 
 
 __all__ = [
