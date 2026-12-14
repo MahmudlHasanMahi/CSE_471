@@ -8,14 +8,16 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ProductService } from './product.service.js';
+import { CheckService } from './check.service.js';
 import { InternalServiceGuard } from '../common/internal-service.guard.js';
 
 @Controller('internal/products')
 @UseGuards(InternalServiceGuard)
-@Dependencies(ProductService)
+@Dependencies(ProductService, CheckService)
 export class ProductController {
-  constructor(productService) {
+  constructor(productService, checkService) {
     this.productService = productService;
+    this.checkService = checkService;
   }
 
   @Post('search-by-tag')
@@ -26,5 +28,14 @@ export class ProductController {
 
     const results = await this.productService.searchByTag(query, { limit: 10 });
     return { ids: results.map((r) => r.id) };
+  }
+
+  @Post('check')
+  @Bind(Body())
+  async check(body) {
+    const name = typeof body?.name === 'string' ? body.name.trim() : '';
+    if (!name) throw new BadRequestException('name is required');
+
+    return this.checkService.check(name);
   }
 }
