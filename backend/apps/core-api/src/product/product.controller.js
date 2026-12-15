@@ -9,15 +9,17 @@ import {
 } from '@nestjs/common';
 import { ProductService } from './product.service.js';
 import { CheckService } from './check.service.js';
+import { CreateService } from './create.service.js';
 import { InternalServiceGuard } from '../common/internal-service.guard.js';
 
 @Controller('internal/products')
 @UseGuards(InternalServiceGuard)
-@Dependencies(ProductService, CheckService)
+@Dependencies(ProductService, CheckService, CreateService)
 export class ProductController {
-  constructor(productService, checkService) {
+  constructor(productService, checkService, createService) {
     this.productService = productService;
     this.checkService = checkService;
+    this.createService = createService;
   }
 
   @Post('search-by-tag')
@@ -37,5 +39,21 @@ export class ProductController {
     if (!name) throw new BadRequestException('name is required');
 
     return this.checkService.check(name);
+  }
+
+  @Post('create')
+  @Bind(Body())
+  async create(body) {
+    // Pass only the known fields, so extra keys in the body are ignored.
+    // createProduct() validates every field itself.
+    const { name, price, unit, source, checked, category } = body ?? {};
+    return this.createService.createProduct({
+      name,
+      price,
+      unit,
+      source,
+      checked,
+      category,
+    });
   }
 }

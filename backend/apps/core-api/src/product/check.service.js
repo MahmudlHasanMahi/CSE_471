@@ -11,6 +11,9 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { ProductService } from './product.service.js';
 
 const CANDIDATE_LIMIT = 10;
+const MAX_RETRIES = 5;
+const RETRY_DELAY_MS = 2000;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const PROMPT = `You are given an input product name, a list of up to 10 products (id, name, unit) from the database that best match the input product name, and a list of Categories (slug and name).
 
@@ -103,12 +106,17 @@ export class CheckService {
   async generate(request) {
     let lastErr;
     for (const model of this.models) {
-      try {
-        return await this.ai.models.generateContent({ model, ...request });
-      } catch (err) {
-        lastErr = err;
-        this.logger.warn(`Model ${model} failed: ${err?.message ?? err}`);
-        if (!this.isRetryable(err)) throw err;
+      for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+        try {
+          return await this.ai.models.generateContent({ model, ...request });
+        } catch (err) {
+          lastErr = err;
+          this.logger.warn(
+            `Model ${model} failed (attempt ${attempt + 1}/${MAX_RETRIES + 1}): ${err?.message ?? err}`,
+          );
+          if (!this.isRetryable(err)) throw err;
+          if (attempt < MAX_RETRIES) await sleep(RETRY_DELAY_MS);
+        }
       }
     }
     throw lastErr;
