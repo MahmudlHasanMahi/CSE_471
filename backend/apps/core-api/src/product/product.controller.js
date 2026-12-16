@@ -9,9 +9,10 @@ import {
 } from '@nestjs/common';
 import { ProductService } from './product.service.js';
 import { InternalServiceGuard } from '../common/internal-service.guard.js';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 
-@Controller('internal/products')
-@UseGuards(InternalServiceGuard)
+@Controller('/products')
+@UseGuards(JwtAuthGuard)
 @Dependencies(ProductService)
 export class ProductController {
   constructor(productService) {
@@ -25,6 +26,6 @@ export class ProductController {
     if (!query) throw new BadRequestException('query is required');
 
     const results = await this.productService.searchByTag(query, { limit: 10 });
-    return { ids: results.map((r) => r.id) };
+    return { results: results.map(({ id, label }) => ({ id, label })) };
   }
 }

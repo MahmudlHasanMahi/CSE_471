@@ -23,7 +23,9 @@
     "prisma:migrate:core": "DOTENV_CONFIG_PATH=../.env node -r dotenv/config ./node_modules/prisma/build/index.js migrate deploy --schema apps/core-api/prisma/schema.prisma",
     "prisma:studio:auth": "DOTENV_CONFIG_PATH=../.env node -r dotenv/config ./node_modules/prisma/build/index.js studio --schema apps/auth-service/prisma/schema.prisma",
     "prisma:studio:core": "DOTENV_CONFIG_PATH=../.env node -r dotenv/config ./node_modules/prisma/build/index.js studio --schema apps/core-api/prisma/schema.prisma",
-    "seed": "node apps/auth-service/seed/seed.js"
+    "seed": "node apps/auth-service/seed/seed.js",
+    "seed:core": "node apps/core-api/seed/seed.js",
+    "seed:all": "npm run seed && npm run seed:core"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
