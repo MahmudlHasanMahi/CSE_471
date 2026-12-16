@@ -17,7 +17,9 @@ model Profile {
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
-  posts Post[]
+  posts    Post[]
+  comPosts ComPost[]
+  comments Comment[]
 
   @@map("profiles")
 }
@@ -48,11 +50,12 @@ model Product {
   unit        String
   tags        String[] @default([])
   source      String
-  sourcePrice Decimal @map("source_price") @db.Decimal(10, 2)
+  sourcePrice Decimal  @map("source_price") @db.Decimal(10, 2)
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  category Category @relation(fields: [categoryId], references: [id])
+  category Category  @relation(fields: [categoryId], references: [id])
+  comPosts ComPost[]
 
   @@index([categoryId])
   @@index([tags], type: Gin)
@@ -92,4 +95,55 @@ model PostItem {
 
   @@index([postId])
   @@map("post_items")
+}
+
+model ComPost {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  title       String
+  description String
+  tags        String[] @default([]) // user-entered flairs
+  productId   String?  @map("product_id") @db.Uuid
+  shopId      String?  @map("shop_id") @db.Uuid
+  upvotes     Int      @default(0)
+  downvotes   Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user    Profile   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
+  comments Comment[]
+
+  @@index([userId])
+  @@index([productId])
+  @@index([shopId])
+  @@index([createdAt])
+  @@index([tags], type: Gin)
+  @@map("com_posts")
+}
+
+model Comment {
+  id        String    @id @default(uuid()) @db.Uuid
+  comPostId String    @map("com_post_id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  parentId  String?   @map("parent_id") @db.Uuid
+  content   String
+  upvotes   Int       @default(0)
+  downvotes Int       @default(0)
+  deletedAt DateTime? @map("deleted_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  comPost ComPost @relation(fields: [comPostId], references: [id], onDelete: Cascade)
+  user    Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Composite FK guarantees a reply belongs to the same post as its parent
+  parent  Comment?  @relation("CommentReplies", fields: [parentId, comPostId], references: [id, comPostId], onDelete: Cascade)
+  replies Comment[] @relation("CommentReplies")
+
+  @@unique([id, comPostId])
+  @@index([comPostId, createdAt])
+  @@index([parentId])
+  @@index([userId])
+  @@map("comments")
 }
