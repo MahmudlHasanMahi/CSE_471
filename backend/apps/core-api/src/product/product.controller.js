@@ -10,16 +10,18 @@ import {
 import { ProductService } from './product.service.js';
 import { CheckService } from './check.service.js';
 import { CreateService } from './create.service.js';
+import { ScrapeService } from './scrape.service.js';
 import { InternalServiceGuard } from '../common/internal-service.guard.js';
 
 @Controller('internal/products')
 @UseGuards(InternalServiceGuard)
-@Dependencies(ProductService, CheckService, CreateService)
+@Dependencies(ProductService, CheckService, CreateService, ScrapeService)
 export class ProductController {
-  constructor(productService, checkService, createService) {
+  constructor(productService, checkService, createService, scrapeService) {
     this.productService = productService;
     this.checkService = checkService;
     this.createService = createService;
+    this.scrapeService = scrapeService;
   }
 
   @Post('search-by-tag')
@@ -44,8 +46,6 @@ export class ProductController {
   @Post('create')
   @Bind(Body())
   async create(body) {
-    // Pass only the known fields, so extra keys in the body are ignored.
-    // createProduct() validates every field itself.
     const { name, price, unit, source, checked, category } = body ?? {};
     return this.createService.createProduct({
       name,
@@ -54,6 +54,18 @@ export class ProductController {
       source,
       checked,
       category,
+    });
+  }
+
+  @Post('scrape')
+  @Bind(Body())
+  async scrape(body) {
+    const { source, limit, maxScrolls, delayMs } = body ?? {};
+    return this.scrapeService.scrape({
+      source,
+      limit,
+      maxScrolls,
+      delayMs,
     });
   }
 }

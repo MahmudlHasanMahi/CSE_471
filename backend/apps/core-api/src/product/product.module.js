@@ -5,11 +5,12 @@ import { ProductService } from './product.service.js';
 import { CheckService } from './check.service.js';
 import { EnrichService } from './enrich.service.js';
 import { CreateService } from './create.service.js';
+import { ScrapeService } from './scrape.service.js';
 
 @Module({
   imports: [PrismaModule],
   controllers: [ProductController],
-  providers: [ProductService, CheckService, EnrichService, CreateService],
-  exports: [ProductService, CheckService, CreateService],
+  providers: [ProductService, CheckService, EnrichService, CreateService, ScrapeService],
+  exports: [ProductService, CheckService, CreateService, ScrapeService],
 })
 export class ProductModule {}
