@@ -1,8 +1,28 @@
-import { Box, Avatar, Button, Typography, Link } from "@mui/material";
-import { NavLink, useLocation } from "react-router-dom";
+import { useEffect, useState } from "react";
+import {
+  Box,
+  Avatar,
+  Button,
+  ButtonBase,
+  ClickAwayListener,
+  IconButton,
+  InputBase,
+  Paper,
+  Typography,
+  Link,
+} from "@mui/material";
+import {
+  NavLink,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
 import { motion } from "framer-motion";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import StorefrontOutlinedIcon from "@mui/icons-material/StorefrontOutlined";
+import SearchIcon from "@mui/icons-material/Search";
+import CloseIcon from "@mui/icons-material/Close";
+import { useGetProducts } from "../api/product.api";
 import { Profile } from "./Profile";
 
 // Community section routes are nested under /community (see src/routes/communityRoutes.jsx)
@@ -22,7 +42,152 @@ const isActive = (pathname, to) => {
   if (cleanTo === "/community") return false; // don't mark Community active for children
   return cleanPath.startsWith(`${cleanTo}/`);
 };
-const Header = () => (
+
+const PRODUCTS_PATH = "/community/products";
+
+// Suggestions come from POST /products/search-by-tag. Picking one only fills the box;
+// submitting runs the search on the Products page (?search=...).
+function SearchBox({ urlSearch, onSearch }) {
+  const [text, setText] = useState(urlSearch);
+  const [debounced, setDebounced] = useState(urlSearch);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(text.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [text]);
+
+  // An empty query keeps the request disabled, so nothing is fetched while closed.
+  const { data, isError } = useGetProducts(open ? debounced : "");
+  const results = data?.results ?? [];
+
+  const clear = () => {
+    setText("");
+    setDebounced("");
+    if (urlSearch) onSearch("");
+  };
+
+  const select = (item) => {
+    setText(item.label);
+    setOpen(false);
+  };
+
+  return (
+    <ClickAwayListener onClickAway={() => setOpen(false)}>
+      <Box sx={{ position: "relative", flex: 1, minWidth: 0, mx: 5 }}>
+        <Box
+          component="form"
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setOpen(false);
+            onSearch(text);
+          }}
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: "10px",
+            height: 40,
+            pl: "14px",
+            pr: "4px",
+            bgcolor: "background.default",
+            border: 1,
+            borderColor: open ? "primary.main" : "divider",
+            borderRadius: "8px",
+          }}
+        >
+          <SearchIcon sx={{ fontSize: 19, color: "text.secondary" }} />
+          <InputBase
+            value={text}
+            placeholder="Search rice, eggs, oil..."
+            onChange={(e) => {
+              setText(e.target.value);
+              setOpen(true);
+            }}
+            onFocus={() => setOpen(true)}
+            onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
+            slotProps={{ input: { "aria-label": "Search products" } }}
+            sx={{ flex: 1, fontSize: 13 }}
+          />
+          {text && (
+            <IconButton size="small" aria-label="Clear search" onClick={clear}>
+              <CloseIcon sx={{ fontSize: 18 }} />
+            </IconButton>
+          )}
+          <IconButton
+            type="submit"
+            aria-label="Search"
+            sx={{
+              width: 32,
+              height: 32,
+              borderRadius: "6px",
+              bgcolor: "secondary.main",
+              "&:hover": { bgcolor: "secondary.dark" },
+            }}
+          >
+            <ArrowForwardIcon sx={{ fontSize: 18 }} />
+          </IconButton>
+        </Box>
+
+        {open && debounced && (data || isError) && (
+          <Paper
+            elevation={6}
+            sx={{
+              position: "absolute",
+              top: 46,
+              left: 0,
+              right: 0,
+              zIndex: 100,
+              overflow: "hidden",
+            }}
+          >
+            <Box
+              sx={{
+                display: "flex",
+                justifyContent: "space-between",
+                px: 2,
+                py: 1.5,
+                fontSize: 12,
+                color: "text.secondary",
+              }}
+            >
+              <span>
+                {isError
+                  ? "Search is unavailable right now"
+                  : `Products matching “${debounced}”`}
+              </span>
+              {data && <span>{results.length} results</span>}
+            </Box>
+            {results.map((item) => (
+              <ButtonBase
+                key={item.id}
+                onClick={() => select(item)}
+                sx={{
+                  display: "flex",
+                  width: "100%",
+                  justifyContent: "flex-start",
+                  px: 2,
+                  py: 1.5,
+                  textAlign: "left",
+                  fontFamily: "inherit",
+                  borderTop: 1,
+                  borderColor: "divider",
+                  "&:hover": { bgcolor: "action.hover" },
+                }}
+              >
+                <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
+                  {item.label}
+                </Typography>
+              </ButtonBase>
+            ))}
+          </Paper>
+        )}
+      </Box>
+    </ClickAwayListener>
+  );
+}
+
+const Header = ({ urlSearch, onSearch }) => (
   <Box
     sx={{
       bgcolor: "background.paper",
@@ -72,6 +237,7 @@ const Header = () => (
           </Typography>
         </Box>
       </Box>
+      <SearchBox key={urlSearch} urlSearch={urlSearch} onSearch={onSearch} />
       <Profile />
     </Box>
   </Box>
@@ -79,10 +245,35 @@ const Header = () => (
 
 const NavigationBar = () => {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // The box mirrors the ?search= filter, which only exists on the Products page.
+  const onProducts = pathname.replace(/\/+$/, "") === PRODUCTS_PATH;
+  const urlSearch = onProducts ? (searchParams.get("search") ?? "") : "";
+
+  const search = (value) => {
+    const query = value.trim();
+    if (onProducts) {
+      // keep the other filters, only change the search and go back to page 1
+      setSearchParams((current) => {
+        const next = new URLSearchParams(current);
+        next.delete("page");
+        if (query) next.set("search", query);
+        else next.delete("search");
+        return next;
+      });
+    } else if (query) {
+      navigate({
+        pathname: PRODUCTS_PATH,
+        search: `?${new URLSearchParams({ search: query })}`,
+      });
+    }
+  };
 
   return (
     <>
-      <Header />
+      <Header urlSearch={urlSearch} onSearch={search} />
       <Box
         component="nav"
         sx={{
