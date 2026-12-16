@@ -245,7 +245,7 @@ products [icon: package, color: orange] {
   brand string
   description string
   image_url string
-  quantity decimal
+  source_price decimal
   unit string
   tags string[]
   source string
