@@ -1,0 +1,121 @@
+import { Box, Button, Typography } from "@mui/material";
+import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
+import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
+import { colors } from "../../../theme";
+import { designColors, priceLabel } from "./format";
+
+export default function ProductCard({ product }) {
+  const { name, imageUrl, unit, category, shopCount, inStock } = product;
+
+  return (
+    <Box
+      component="article"
+      sx={{
+        display: "flex",
+        flexDirection: "column",
+        overflow: "hidden",
+        bgcolor: "background.paper",
+        border: 1,
+        borderColor: "divider",
+        borderRadius: "10px",
+      }}
+    >
+      {imageUrl ? (
+        <Box
+          component="img"
+          src={imageUrl}
+          alt={name}
+          loading="lazy"
+          sx={{ display: "block", width: "100%", height: 150, objectFit: "cover" }}
+        />
+      ) : (
+        <Box
+          sx={{
+            height: 150,
+            display: "grid",
+            placeItems: "center",
+            bgcolor: colors.blush,
+            color: "text.secondary",
+          }}
+        >
+          <ImageOutlinedIcon />
+        </Box>
+      )}
+
+      <Box sx={{ display: "flex", flexDirection: "column", flex: 1, p: "15px" }}>
+        <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1 }}>
+          <Box sx={{ minWidth: 0 }}>
+            <Typography
+              component="h3"
+              title={name}
+              sx={{
+                fontSize: 16,
+                fontWeight: 600,
+                lineHeight: "22px",
+                display: "-webkit-box",
+                WebkitLineClamp: 2,
+                WebkitBoxOrient: "vertical",
+                overflow: "hidden",
+              }}
+            >
+              {name}
+            </Typography>
+            <Typography
+              sx={{ mt: "6px", fontSize: 11, lineHeight: "15px", color: "text.secondary" }}
+            >
+              {[category?.name, unit].filter(Boolean).join(" · ")}
+            </Typography>
+          </Box>
+
+          {inStock != null && (
+            <Box
+              component="span"
+              sx={{
+                alignSelf: "flex-start",
+                flexShrink: 0,
+                px: "12px",
+                py: "7px",
+                borderRadius: "20px",
+                fontSize: 12,
+                fontWeight: 500,
+                lineHeight: "17px",
+                bgcolor: inStock ? designColors.inStockBg : designColors.outBg,
+                color: inStock ? designColors.inStockText : designColors.outText,
+              }}
+            >
+              {inStock ? "In stock nearby" : "Out of Stock"}
+            </Box>
+          )}
+        </Box>
+
+        <Box sx={{ mt: "auto" }}>
+          <Typography sx={{ mt: "10px", fontSize: 23, fontWeight: 600, lineHeight: "32px" }}>
+            {priceLabel(product)}
+          </Typography>
+          <Typography
+            sx={{ mt: "5px", fontSize: 11, lineHeight: "15px", color: "text.secondary" }}
+          >
+            {shopCount != null ? `Lowest to highest · ${shopCount} shops` : "Listed price"}
+          </Typography>
+          <Button
+            fullWidth
+            endIcon={<ArrowForwardIcon />}
+            sx={{
+              mt: "19px",
+              height: 36,
+              px: "12px",
+              justifyContent: "space-between",
+              borderRadius: "6px",
+              bgcolor: designColors.buttonTint,
+              fontSize: 12,
+              "&:hover": { bgcolor: colors.blush },
+              "& .MuiButton-endIcon > *:nth-of-type(1)": { fontSize: 16 },
+            }}
+          >
+            Buy from Nearby Store
+          </Button>
+        </Box>
+      </Box>
+    </Box>
+  );
+}

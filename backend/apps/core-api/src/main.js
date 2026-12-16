@@ -160,6 +160,7 @@ async function bootstrap() {
   app.use('/api/auth', createAuthProxy());
 
   app.use(async (req, res, next) => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();
     if (req.path.startsWith('/api') || extname(req.path)) return next();
 

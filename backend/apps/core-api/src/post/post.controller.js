@@ -18,6 +18,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { PostService } from './post.service';
 import { ReceiptService } from './receipt.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard'; // <- adjust to your path
+import { BindRequest } from '../common/bind-request.decorator';
 
 const ALLOWED_TYPES = [
   'image/jpeg',
@@ -39,8 +40,6 @@ const receiptUpload = () =>
             false,
           ),
   });
-
-
 
 @Controller('posts')
 @Dependencies(PostService, ReceiptService)
@@ -72,9 +71,9 @@ export class PostController {
 
   @Post()
   @UseGuards(JwtAuthGuard)
-  @Bind(Body())
-  create(dto) {
-    return this.postService.create(dto);
+  @BindRequest()
+  create(request) {
+    return this.postService.create(request.user, request.body);
   }
 
   @Patch(':id')

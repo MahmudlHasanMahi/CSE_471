@@ -1,0 +1,21 @@
+import { Bind, Controller, Dependencies, Get, Query } from '@nestjs/common';
+import { ProductService } from './product.service.js';
+
+@Controller('products')
+@Dependencies(ProductService)
+export class PublicProductController {
+  constructor(productService) {
+    this.productService = productService;
+  }
+
+  @Get()
+  @Bind(Query())
+  list(query) {
+    return this.productService.list(query);
+  }
+
+  @Get('categories')
+  listCategories() {
+    return this.productService.listCategories();
+  }
+}

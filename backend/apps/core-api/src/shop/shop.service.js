@@ -1,0 +1,160 @@
+import { BadRequestException, Dependencies, Injectable } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+
+const SHOP_TYPES = ['physical', 'online'];
+const STATUSES = ['active', 'closed', 'pending', 'hidden'];
+const ORIGINS = ['seller', 'auto_registered', 'scraper'];
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function text(value, label, maxLength, required = false) {
+  if (value != null && typeof value !== 'string') {
+    throw new BadRequestException(`${label} must be a string`);
+  }
+
+  const str = value?.trim() ?? '';
+  if (!str) {
+    if (required) throw new BadRequestException(`${label} is required`);
+    return null;
+  }
+  if (str.length > maxLength) {
+    throw new BadRequestException(
+      `${label} must be at most ${maxLength} characters`,
+    );
+  }
+  return str;
+}
+
+function oneOf(value, allowed, defaultValue, label) {
+  if (value == null || value === '') return defaultValue;
+  if (!allowed.includes(value)) {
+    throw new BadRequestException(
+      `${label} must be one of: ${allowed.join(', ')}`,
+    );
+  }
+  return value;
+}
+
+function coordinate(value, max, label) {
+  if (value == null || String(value).trim() === '') return null;
+
+  const number = Number(value);
+  if (!Number.isFinite(number) || Math.abs(number) > max) {
+    throw new BadRequestException(
+      `${label} must be a number between -${max} and ${max}`,
+    );
+  }
+  return number;
+}
+
+@Injectable()
+@Dependencies(PrismaService)
+export class ShopService {
+  constructor(prisma) {
+    this.prisma = prisma;
+  }
+
+  findAll() {
+    return this.prisma.shop.findMany({ orderBy: { createdAt: 'desc' } });
+  }
+
+  async searchByName(name, { limit = 20, threshold = 0.3 } = {}) {
+    const query = typeof name === 'string' ? name.trim() : '';
+    if (!query) return [];
+
+    const take = Math.min(Math.max(Number(limit) || 20, 1), 50);
+
+    return this.prisma.$queryRaw`
+      WITH terms AS (
+        SELECT DISTINCT lower(term) AS term
+        FROM regexp_split_to_table(${query}, '\\s+') AS term
+        WHERE term <> ''
+      )
+      SELECT
+        s.id,
+        s.name,
+        s.location,
+        s.address,
+        s.shop_type AS "shopType",
+        s.is_verified AS "isVerified"
+      FROM shops s
+      JOIN terms t ON word_similarity(t.term, lower(s.name)) >= ${threshold}
+      GROUP BY s.id
+      ORDER BY
+        count(*) DESC,
+        sum(word_similarity(t.term, lower(s.name))) DESC,
+        s.name ASC
+      LIMIT ${take}
+    `;
+  }
+
+  create(user, body = {}) {
+    const openingHours = body.openingHours || null;
+    if (
+      openingHours &&
+      (typeof openingHours !== 'object' || Array.isArray(openingHours))
+    ) {
+      throw new BadRequestException('openingHours must be a JSON object');
+    }
+
+    return this.prisma.shop.create({
+      data: {
+        ownerId: user.sub,
+        createdById: user.sub,
+        name: text(body.name, 'Shop name', 120, true),
+        location: text(body.location, 'Location', 200, true),
+        address: text(body.address, 'Address', 300),
+        shopType: oneOf(body.shopType, SHOP_TYPES, 'physical', 'shopType'),
+        latitude: coordinate(body.latitude, 90, 'latitude'),
+        longitude: coordinate(body.longitude, 180, 'longitude'),
+        openingHours,
+        status: oneOf(body.status, STATUSES, 'active', 'status'),
+        origin: oneOf(body.origin, ORIGINS, 'seller', 'origin'),
+      },
+    });
+  }
+
+  // Used when posting a purchase: reuse the selected shop (shop.id present),
+  // else find/register one. A shop not in the system is created unregistered
+  // (unowned, unverified) with the location the user supplied.
+  async resolveShop(user, shop = {}) {
+    const shopId = text(shop.id, 'shop.id', 64);
+    if (shopId) {
+      if (!UUID_PATTERN.test(shopId)) {
+        throw new BadRequestException('A valid shop.id is required');
+      }
+
+      const existing = await this.prisma.shop.findUnique({
+        where: { id: shopId },
+      });
+      if (existing) return existing;
+    }
+
+    const name = text(shop.name, 'Shop name', 120, true);
+    const location = text(shop.location, 'Location', 200, true);
+    const latitude = coordinate(shop.latitude, 90, 'latitude');
+    const longitude = coordinate(shop.longitude, 180, 'longitude');
+
+    const existingByName = await this.prisma.shop.findFirst({
+      where: { name: { equals: name, mode: 'insensitive' } },
+    });
+    if (existingByName) return existingByName;
+
+    return this.prisma.shop.create({
+      data: {
+        ownerId: null,
+        createdById: user.sub,
+        name,
+        location,
+        address: null,
+        shopType: 'physical',
+        latitude,
+        longitude,
+        status: 'pending',
+        origin: 'auto_registered',
+        isVerified: false,
+      },
+    });
+  }
+}
