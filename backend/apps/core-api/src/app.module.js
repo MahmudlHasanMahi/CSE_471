@@ -4,9 +4,10 @@ import { AppService } from './app.service';
 import { ProfilesModule } from './profiles/profiles.module';
 import { PostModule } from './post/post.module';
 import { ProductModule } from './product/product.module';
+import { ComPostModule } from './com_post/com_post.module';
 
 @Module({
-  imports: [ProfilesModule, PostModule, ProductModule],
+  imports: [ProfilesModule, PostModule, ProductModule, ComPostModule],
   controllers: [AppController],
   providers: [AppService],
 })

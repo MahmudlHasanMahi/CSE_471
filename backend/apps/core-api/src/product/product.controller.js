@@ -44,8 +44,6 @@ export class ProductController {
   @Post('create')
   @Bind(Body())
   async create(body) {
-    // Pass only the known fields, so extra keys in the body are ignored.
-    // createProduct() validates every field itself.
     const { name, price, unit, source, checked, category } = body ?? {};
     return this.createService.createProduct({
       name,
