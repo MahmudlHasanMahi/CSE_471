@@ -7,47 +7,17 @@ const CATEGORY_SEEDS = require('./category-seeds');
 const PRODUCT_SEEDS = require('./product-seeds');
 const SHOP_SEEDS = require('./shop-seeds');
 
-const DEFAULT_CATEGORIES = [
-  {
-    name: 'Food',
-    slug: 'food',
-    parentId: null,
-    createdByAi: false,
-  },
-  {
-    name: 'Other',
-    slug: 'other',
-    parentId: null,
-    createdByAi: false,
-  },
-];
-
 async function seedCategories(prisma) {
-  const categoryMap = new Map(
-    DEFAULT_CATEGORIES.map((category) => [
-      category.slug,
-      { ...category, isDefaultOnly: true },
-    ]),
-  );
-
-  for (const category of CATEGORY_SEEDS) {
-    categoryMap.set(category.slug, {
-      parentId: null,
-      ...category,
-      isDefaultOnly: false,
-    });
-  }
-
   const categories = await Promise.all(
-    Array.from(categoryMap.values()).map(({ isDefaultOnly, ...category }) =>
+    CATEGORY_SEEDS.map((category) =>
       prisma.category.upsert({
         where: { slug: category.slug },
-        update: isDefaultOnly ? {} : { name: category.name },
+        update: { name: category.name },
         create: {
           name: category.name,
           slug: category.slug,
           parentId: category.parentId ?? null,
-          createdByAi: false,
+          createdByAi: category.createdByAi ?? false,
         },
       }),
     ),
