@@ -16,7 +16,8 @@ async function seedCategories(prisma) {
         create: {
           name: category.name,
           slug: category.slug,
-          createdByAi: false,
+          parentId: category.parentId ?? null,
+          createdByAi: category.createdByAi ?? false,
         },
       }),
     ),
@@ -27,40 +28,40 @@ async function seedCategories(prisma) {
 
 async function seedProducts(prisma, categoryBySlug) {
   let created = 0;
-  let updated = 0;
+  let skipped = 0;
 
   for (const seed of PRODUCT_SEEDS) {
-    const category = categoryBySlug.get(seed.categorySlug);
-    if (!category) {
-      throw new Error(`Category "${seed.categorySlug}" is not configured`);
-    }
-
-    const data = {
-      categoryId: category.id,
-      name: seed.name,
-      brand: seed.brand ?? null,
-      description: seed.description ?? null,
-      imageUrl: seed.imageUrl ?? null,
-      quantity: seed.quantity,
-      unit: seed.unit,
-      tags: seed.tags ?? [],
-      source: seed.source ?? 'admin',
-    };
-
     const existing = await prisma.product.findFirst({
       where: { name: seed.name, brand: seed.brand ?? null },
     });
 
     if (existing) {
-      await prisma.product.update({ where: { id: existing.id }, data });
-      updated += 1;
-    } else {
-      await prisma.product.create({ data });
-      created += 1;
+      skipped += 1;
+      continue;
     }
+
+    const category = categoryBySlug.get(seed.categorySlug);
+    if (!category) {
+      throw new Error(`Category "${seed.categorySlug}" is not configured`);
+    }
+
+    await prisma.product.create({
+      data: {
+        categoryId: category.id,
+        name: seed.name,
+        brand: seed.brand ?? null,
+        description: seed.description ?? null,
+        imageUrl: seed.imageUrl ?? null,
+        unit: seed.unit,
+        sourcePrice: seed.sourcePrice,
+        tags: seed.tags ?? [],
+        source: seed.source ?? 'admin',
+      },
+    });
+    created += 1;
   }
 
-  return { created, updated };
+  return { created, skipped };
 }
 
 async function seedShops(prisma) {
@@ -102,11 +103,11 @@ async function main() {
 
   try {
     const categoryBySlug = await seedCategories(prisma);
-    console.log(`Seeded ${CATEGORY_SEEDS.length} categories`);
+    console.log(`Seeded ${categoryBySlug.size} categories`);
 
-    const { created, updated } = await seedProducts(prisma, categoryBySlug);
+    const { created, skipped } = await seedProducts(prisma, categoryBySlug);
     console.log(
-      `Seeded ${PRODUCT_SEEDS.length} products (${created} created, ${updated} updated)`,
+      `Seeded ${PRODUCT_SEEDS.length} products (${created} created, ${skipped} skipped)`,
     );
 
     const shops = await seedShops(prisma);

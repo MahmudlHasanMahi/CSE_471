@@ -2,9 +2,32 @@ import { BadRequestException, Dependencies, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const DEFAULT_THRESHOLD = 0.3;
+
+const DEFAULT_LIMIT = 24;
+const MAX_LIMIT = 100;
 const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const USER_PRODUCT_SOURCE = 'customer';
+const SORT_OPTIONS = {
+  name: { name: 'asc' },
+  price_asc: { sourcePrice: 'asc' },
+  price_desc: { sourcePrice: 'desc' },
+  newest: { createdAt: 'desc' },
+};
+
+// Query string values arrive as strings (or arrays if a key is repeated).
+const toText = (value) => (typeof value === 'string' ? value.trim() : '');
+
+const toPositiveInt = (value, fallback) => {
+  const number = Number(value);
+  return Number.isSafeInteger(number) && number > 0 ? number : fallback;
+};
+
+const toPrice = (value) => {
+  const text = toText(value);
+  const number = Number(text);
+  return text && Number.isFinite(number) && number >= 0 ? number : undefined;
+};
 
 @Injectable()
 @Dependencies(PrismaService)
@@ -12,6 +35,8 @@ export class ProductService {
   constructor(prisma) {
     this.prisma = prisma;
   }
+
+  // ---- Purchase posts ----------------------------------------------------
 
   async resolveForPostItem(item = {}) {
     const productId =
@@ -85,6 +110,97 @@ export class ProductService {
     return created.id;
   }
 
+  // ---- Public catalog (browse and filter only, no text search) -----------
+
+  async list(params = {}) {
+    const page = toPositiveInt(params.page, 1);
+    const limit = Math.min(toPositiveInt(params.limit, DEFAULT_LIMIT), MAX_LIMIT);
+    const categoryId = toText(params.categoryId);
+    const idsText = toText(params.ids);
+    const brand = toText(params.brand);
+    const source = toText(params.source);
+    const minPrice = toPrice(params.minPrice);
+    const maxPrice = toPrice(params.maxPrice);
+    const sort = Object.hasOwn(SORT_OPTIONS, params.sort) ? params.sort : 'name';
+
+    const where = {};
+
+    // Matches the category itself and its direct subcategories.
+    if (UUID_PATTERN.test(categoryId)) {
+      where.category = { OR: [{ id: categoryId }, { parentId: categoryId }] };
+    }
+    // Limits the list to specific products, e.g. the ids returned by search-by-tag.
+    // A value with no valid ids gives an empty list, never "everything".
+    if (idsText) {
+      const ids = idsText
+        .split(',')
+        .map((id) => id.trim())
+        .filter((id) => UUID_PATTERN.test(id))
+        .slice(0, MAX_LIMIT);
+      where.id = { in: ids };
+    }
+    if (brand) where.brand = { equals: brand, mode: 'insensitive' };
+    if (source) where.source = source;
+    if (minPrice !== undefined || maxPrice !== undefined) {
+      where.sourcePrice = { gte: minPrice, lte: maxPrice };
+    }
+
+    const [rows, total] = await this.prisma.$transaction([
+      this.prisma.product.findMany({
+        where,
+        // id breaks ties so items don't move between pages
+        orderBy: [SORT_OPTIONS[sort], { id: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+        select: {
+          id: true,
+          name: true,
+          brand: true,
+          imageUrl: true,
+          unit: true,
+          sourcePrice: true,
+          category: { select: { id: true, name: true } },
+        },
+      }),
+      this.prisma.product.count({ where }),
+    ]);
+
+    // Prisma returns Decimal objects, which would reach the frontend as strings.
+    const items = rows.map(({ sourcePrice, ...product }) => ({
+      ...product,
+      price: Number(sourcePrice),
+    }));
+
+    return { items, page, limit, total, totalPages: Math.ceil(total / limit) };
+  }
+
+  // Top-level categories with product counts, including direct subcategories
+  // (the same scope as the categoryId filter in list()).
+  async listCategories() {
+    const categories = await this.prisma.category.findMany({
+      orderBy: { name: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        parentId: true,
+        _count: { select: { products: true } },
+      },
+    });
+    const sum = (rows) => rows.reduce((total, row) => total + row._count.products, 0);
+
+    const items = categories
+      .filter((category) => !category.parentId)
+      .map(({ id, name }) => ({
+        id,
+        name,
+        count: sum(categories.filter((c) => c.id === id || c.parentId === id)),
+      }));
+
+    return { items, total: sum(categories) };
+  }
+
+  // ---- Search ------------------------------------------------------------
+
   async searchByTag(query, { limit = 10, threshold = DEFAULT_THRESHOLD } = {}) {
     const rows = await this.prisma.$queryRaw`
     SELECT
@@ -98,7 +214,7 @@ export class ProductService {
     ORDER BY score DESC
     LIMIT ${limit}
   `;
-    return rows;
+    return rows; // [{ id, label, score }, ...]
   }
 
   async searchBestMatch(terms, { minAvg } = {}) {

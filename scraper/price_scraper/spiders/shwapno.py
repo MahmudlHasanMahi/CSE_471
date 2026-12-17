@@ -1,10 +1,6 @@
 """
-Scrape name / price / unit / minimum quantity for every product on
-https://www.shwapno.com/food (infinite scroll).
-
-Setup (once):
-    pip install scrapy-playwright
-    playwright install chromium
+Shwapno scraper.
+Uses PlayWright for infinite scrolling.
 """
 import re
 from datetime import datetime, timezone

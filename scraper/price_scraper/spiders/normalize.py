@@ -22,14 +22,15 @@ def normalize_unit(unit):
 
 def normalize_row(row):
     """Keep only name, price, and the normalized unit from a scraped row."""
-    name = row.get("name")
+    name = (row.get("name") or "").strip().lower()
     return {
-        "name": name.lower(),
+        "name": name or None,
         "price": row.get("price"),
         "unit": normalize_unit(row.get("unit")),
     }
 
 
 def normalize_rows(rows):
-    """Normalize a list or iterable of scraped product dicts."""
-    return [normalize_row(row) for row in rows]
+    """Normalize scraped product dicts, dropping rows that have no name."""
+    normalized = (normalize_row(row) for row in rows)
+    return [row for row in normalized if row["name"]]
