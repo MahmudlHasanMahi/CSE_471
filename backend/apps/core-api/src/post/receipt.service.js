@@ -3,8 +3,10 @@ import {
   Logger,
   BadRequestException,
   BadGatewayException,
+  Dependencies,
 } from '@nestjs/common';
 import { GoogleGenAI, Type } from '@google/genai';
+import { ProductService } from '../product/product.service.js';
 
 const CATEGORIES = [
   'Grocery',
@@ -12,6 +14,7 @@ const CATEGORIES = [
   'Fruits',
   'Meat & Fish',
   'Household',
+  // 'Others',
 ];
 const UNITS = ['kg', 'g', 'L', 'ml', 'pcs', 'dozen', 'pack'];
 
@@ -24,6 +27,18 @@ Rules:
 - "sizeValue" and "sizeUnit" describe the package size (e.g. 500 g, 1 L). Leave sizeValue empty if not shown.
 - "category" must be exactly one of: ${CATEGORIES.join(', ')}.
 - "sizeUnit" must be exactly one of: ${UNITS.join(', ')}.
+- "tags" must contain 2-6 relevant keywords or short phrases describing the product.
+- Tags may include:
+  1. Brand name (e.g. "pran", "aci", "fresh")
+  2. Product type or name (e.g. "miniket rice", "soybean oil", "toothpaste")
+  3. Product variety or subtype (e.g. "basmati", "red lentils", "full cream milk")
+  4. If a product name is unfamiliar, ambiguous, or difficult to identify, search the web to research the product and determine its correct product type, variety, brand, and relevant identifying attributes. Use the information found to generate accurate tags, including common English and Bangla product names where applicable. Only use information that can be verified from reliable sources. Do not guess or include unverified attributes. If the product still cannot be identified confidently, use only the information visible on the receipt.
+- Tags can be single words or multiple words. Use lowercase for all tags.
+- Include the brand name when visible on the receipt.
+- Include common English and Bangla product names when identifiable.
+- Avoid duplicate or overly similar tags.
+- Do not include quantities, prices, shop names, or generic irrelevant words.
+- Do not invent brands or product attributes.
 - "date" must be YYYY-MM-DD. Leave it empty if you cannot read it.
 - Do not invent values. If a field is unreadable, leave it empty.
 - Ignore totals, VAT, discounts and payment lines. Only list purchased products.`;
@@ -45,6 +60,12 @@ const SCHEMA = {
           sizeUnit: { type: Type.STRING, enum: UNITS },
           qty: { type: Type.NUMBER },
           price: { type: Type.NUMBER },
+          tags: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+            description:
+              'Short search keywords: brand, product and local names',
+          },
         },
         required: ['name', 'qty', 'price'],
       },
@@ -53,17 +74,28 @@ const SCHEMA = {
   required: ['items'],
 };
 
+const BD_TZ = 'Asia/Dhaka';
+
+const todayInBD = () =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: BD_TZ,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+
 @Injectable()
+@Dependencies(ProductService)
 export class ReceiptService {
   logger = new Logger(ReceiptService.name);
 
-  constructor() {
+  constructor(productService) {
+    this.productService = productService;
     this.ai = new GoogleGenAI({
-      apiKey: (process.env.GEMINI_API_KEY ?? '').trim(),
+      apiKey: process.env.GEMINI_API_KEY.trim(),
     });
 
-    this.models = (process.env.GEMINI_MODEL ?? 'gemini-2.5-flash')
-      .split(',')
+    this.models = process.env.GEMINI_MODEL.split(',')
       .map((m) => m.trim())
       .filter(Boolean);
   }
@@ -117,6 +149,7 @@ export class ReceiptService {
           temperature: 0,
         },
       });
+      this.logger.log(response);
     } catch (err) {
       throw new BadGatewayException(
         this.isRetryable(err)
@@ -133,8 +166,28 @@ export class ReceiptService {
         'Could not understand the receipt. Please enter the details manually.',
       );
     }
+    const normalized_data = this.normalize(raw);
+    return this.attachProducts(normalized_data);
+  }
 
-    return this.normalize(raw);
+  async attachProducts(result) {
+    const items = await Promise.all(
+      result.items.map(async (item) => {
+        let product = null;
+        try {
+          const match = await this.productService.searchBestMatch(
+            [item.name, ...item.tags],
+            { minAvg: 0.7 },
+          );
+          if (match) product = { id: match.id, label: match.label };
+        } catch (err) {
+          this.logger.warn(`Product match failed: ${err?.message ?? err}`);
+        }
+        return { ...item, product };
+      }),
+    );
+
+    return { ...result, items };
   }
 
   normalize(raw = {}) {
@@ -152,9 +205,15 @@ export class ReceiptService {
           Number.isFinite(Number(i.price)) && Number(i.price) >= 0
             ? String(Number(i.price))
             : '',
+        tags: (Array.isArray(i.tags) ? i.tags : [])
+          .map((tag) => String(tag).trim().toLowerCase())
+          .filter(Boolean)
+          .slice(0, 8),
       }));
 
-    const date = /^\d{4}-\d{2}-\d{2}$/.test(raw.date ?? '') ? raw.date : '';
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(raw.date ?? '')
+      ? raw.date
+      : todayInBD();
 
     return {
       shop: String(raw.shop ?? '').trim(),

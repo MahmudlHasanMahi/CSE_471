@@ -24,3 +24,32 @@ export function useGetProducts(query) {
     placeholderData: keepPreviousData, // no flicker between keystrokes
   });
 }
+
+async function getFromCore(url, params, fallbackMessage) {
+  try {
+    const { data } = await coreApi.get(url, { params });
+    return data;
+  } catch (err) {
+    throw new Error(errorMessage(err, fallbackMessage), { cause: err });
+  }
+}
+
+// Catalogue listing: { items, page, limit, total, totalPages }
+export function useProductList(params, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: ["product-list", params],
+    queryFn: () => getFromCore("/products", params, "Unable to load products."),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+// Sidebar categories: { items: [{ id, name, count }], total }
+export function useCategories() {
+  return useQuery({
+    queryKey: ["product-categories"],
+    queryFn: () =>
+      getFromCore("/products/categories", undefined, "Unable to load categories."),
+    staleTime: 5 * 60 * 1000,
+  });
+}

@@ -10,16 +10,19 @@ import {
 import { ProductService } from './product.service.js';
 import { CheckService } from './check.service.js';
 import { CreateService } from './create.service.js';
-import { InternalServiceGuard } from '../common/internal-service.guard.js';
+import { ScrapeService } from './scrape.service.js';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 
-@Controller('internal/products')
-@UseGuards(InternalServiceGuard)
-@Dependencies(ProductService, CheckService, CreateService)
+@Controller('/products')
+@UseGuards(JwtAuthGuard)
+@Dependencies(ProductService, CheckService, CreateService, ScrapeService)
+
 export class ProductController {
-  constructor(productService, checkService, createService) {
+  constructor(productService, checkService, createService, scrapeService) {
     this.productService = productService;
     this.checkService = checkService;
     this.createService = createService;
+    this.scrapeService = scrapeService;
   }
 
   @Post('search-by-tag')
@@ -29,7 +32,7 @@ export class ProductController {
     if (!query) throw new BadRequestException('query is required');
 
     const results = await this.productService.searchByTag(query, { limit: 10 });
-    return { ids: results.map((r) => r.id) };
+    return { results: results.map(({ id, label }) => ({ id, label })) };
   }
 
   @Post('check')
@@ -52,6 +55,18 @@ export class ProductController {
       source,
       checked,
       category,
+    });
+  }
+
+  @Post('scrape')
+  @Bind(Body())
+  async scrape(body) {
+    const { source, limit, maxScrolls, delayMs } = body ?? {};
+    return this.scrapeService.scrape({
+      source,
+      limit,
+      maxScrolls,
+      delayMs,
     });
   }
 }
