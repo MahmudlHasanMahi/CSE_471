@@ -9,6 +9,11 @@ datasource db {
   url      = env("CORE_DATABASE_URL")
 }
 
+enum VoteType {
+  UP
+  DOWN
+}
+
 model Profile {
   id         String   @id @db.Uuid
   name       String
@@ -17,10 +22,12 @@ model Profile {
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
-  posts    Post[]
-  comPosts ComPost[]
-  comments Comment[]
-  createdShops Shop[] @relation("ShopCreatedBy")
+  posts        Post[]
+  comPosts     ComPost[]
+  comments     Comment[]
+  createdShops Shop[]        @relation("ShopCreatedBy")
+  comPostVotes ComPostVote[]
+  commentVotes CommentVote[]
 
   @@map("profiles")
 }
@@ -55,8 +62,9 @@ model Product {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  category Category  @relation(fields: [categoryId], references: [id])
-  comPosts ComPost[]
+  category  Category   @relation(fields: [categoryId], references: [id])
+  comPosts  ComPost[]
+  comments  Comment[]
   postItems PostItem[]
 
   @@index([categoryId])
@@ -84,6 +92,7 @@ model Shop {
   createdBy Profile?  @relation("ShopCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   posts     Post[]
   comPosts  ComPost[]
+  comments  Comment[]
 
   @@index([ownerId])
   @@index([createdById])
@@ -143,21 +152,18 @@ model ComPost {
   title       String
   description String
   tags        String[] @default([]) // user-entered flairs
-  productId   String?  @map("product_id") @db.Uuid
-  shopId      String?  @map("shop_id") @db.Uuid
   upvotes     Int      @default(0)
   downvotes   Int      @default(0)
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  user     Profile   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  product  Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
-  shop     Shop?     @relation(fields: [shopId], references: [id], onDelete: SetNull)
+  user     Profile       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  products Product[]
+  shops    Shop[]
   comments Comment[]
+  votes    ComPostVote[]
 
   @@index([userId])
-  @@index([productId])
-  @@index([shopId])
   @@index([createdAt])
   @@index([tags], type: Gin)
   @@map("com_posts")
@@ -175,10 +181,12 @@ model Comment {
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
 
-  comPost ComPost @relation(fields: [comPostId], references: [id], onDelete: Cascade)
-  user    Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comPost  ComPost       @relation(fields: [comPostId], references: [id], onDelete: Cascade)
+  user     Profile       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  products Product[]
+  shops    Shop[]
+  votes    CommentVote[]
 
-  // Composite FK guarantees a reply belongs to the same post as its parent
   parent  Comment?  @relation("CommentReplies", fields: [parentId, comPostId], references: [id, comPostId], onDelete: Cascade)
   replies Comment[] @relation("CommentReplies")
 
@@ -187,4 +195,32 @@ model Comment {
   @@index([parentId])
   @@index([userId])
   @@map("comments")
+}
+
+model ComPostVote {
+  userId    String   @map("user_id") @db.Uuid
+  comPostId String   @map("com_post_id") @db.Uuid
+  type      VoteType
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user    Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comPost ComPost @relation(fields: [comPostId], references: [id], onDelete: Cascade)
+
+  @@id([userId, comPostId])
+  @@index([comPostId])
+  @@map("com_post_votes")
+}
+
+model CommentVote {
+  userId    String   @map("user_id") @db.Uuid
+  commentId String   @map("comment_id") @db.Uuid
+  type      VoteType
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user    Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@id([userId, commentId])
+  @@index([commentId])
+  @@map("comment_votes")
 }

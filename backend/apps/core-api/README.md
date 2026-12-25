@@ -3,7 +3,6 @@
 - `http://localhost:3000/api/internal/products/search-by-tag`
 - `http://localhost:3000/api/internal/products/check`
 
-## Useful Terminal Commands (Fish Terminal)
 ### Injecting SECRET to session
 ```bash
 export SECRET=$(grep ^INTERNAL_SERVICE_SECRET .env | cut -d= -f2)

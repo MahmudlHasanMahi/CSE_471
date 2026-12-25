@@ -2,8 +2,11 @@ import {
   Bind,
   Body,
   Controller,
+  Delete,
   Dependencies,
   Get,
+  Param,
+  Patch,
   Post,
   Query,
   Req,
@@ -11,42 +14,151 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ComPostService } from './com_post.service.js';
+import { CommentService } from './comment.service.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 
 @Controller('com-posts')
 @UseGuards(JwtAuthGuard)
-@Dependencies(ComPostService)
+@Dependencies(ComPostService, CommentService)
 export class ComPostController {
-  constructor(comPostService) {
+  constructor(comPostService, commentService) {
     this.comPostService = comPostService;
+    this.commentService = commentService;
   }
+
+  // ---- Community Posts ----
 
   @Post()
   @Bind(Req(), Body())
   async create(req, body) {
-    // The author comes only from the verified JWT
     const userId = req.user?.sub;
     if (!userId) throw new UnauthorizedException();
 
-    const { title, description, tags, productId, shopId } = body ?? {};
+    const { title, description, tags, productIds, shopIds } = body ?? {};
     return this.comPostService.createComPost(userId, {
       title,
       description,
       tags,
-      productId,
-      shopId,
+      productIds,
+      shopIds,
     });
   }
 
   @Get()
-  @Bind(Query())
-  async list(query) {
-    const { limit, offset, productId, shopId } = query ?? {};
+  @Bind(Req(), Query())
+  async list(req, query) {
+    const { limit, offset, productId, shopId, tag, q } = query ?? {};
     return this.comPostService.listComPosts({
       limit,
       offset,
       productId,
       shopId,
+      tag,
+      q,
+      userId: req.user?.sub,
     });
+  }
+
+  // ---- Comments (declared before :postId wildcard routes) ----
+
+  @Post(':postId/comments')
+  @Bind(Req(), Param('postId'), Body())
+  async createComment(req, postId, body) {
+    const userId = req.user?.sub;
+    if (!userId) throw new UnauthorizedException();
+
+    const { content, parentId, productIds, shopIds } = body ?? {};
+    return this.commentService.createComment(userId, postId, {
+      content,
+      parentId,
+      productIds,
+      shopIds,
+    });
+  }
+
+  @Get(':postId/comments')
+  @Bind(Req(), Param('postId'), Query())
+  async listComments(req, postId, query) {
+    const { limit, offset, parentId } = query ?? {};
+    return this.commentService.listComments(postId, {
+      limit,
+      offset,
+      parentId,
+      userId: req.user?.sub,
+    });
+  }
+
+  @Patch('comments/:commentId')
+  @Bind(Req(), Param('commentId'), Body())
+  async updateComment(req, commentId, body) {
+    const userId = req.user?.sub;
+    if (!userId) throw new UnauthorizedException();
+
+    const { content, productIds, shopIds } = body ?? {};
+    return this.commentService.updateComment(userId, commentId, {
+      content,
+      productIds,
+      shopIds,
+    });
+  }
+
+  @Delete('comments/:commentId')
+  @Bind(Req(), Param('commentId'))
+  async deleteComment(req, commentId) {
+    const userId = req.user?.sub;
+    if (!userId) throw new UnauthorizedException();
+
+    return this.commentService.deleteComment(userId, commentId);
+  }
+
+  @Post('comments/:commentId/vote')
+  @Bind(Req(), Param('commentId'), Body())
+  async voteComment(req, commentId, body) {
+    const userId = req.user?.sub;
+    if (!userId) throw new UnauthorizedException();
+
+    return this.commentService.voteComment(userId, commentId, body?.type);
+  }
+
+  // ---- Single Community Post ----
+
+  @Get(':postId')
+  @Bind(Req(), Param('postId'))
+  async getOne(req, postId) {
+    return this.comPostService.getComPost(postId, req.user?.sub);
+  }
+
+  @Patch(':postId')
+  @Bind(Req(), Param('postId'), Body())
+  async update(req, postId, body) {
+    const userId = req.user?.sub;
+    if (!userId) throw new UnauthorizedException();
+
+    const { title, description, tags, productIds, shopIds } = body ?? {};
+    return this.comPostService.updateComPost(userId, postId, {
+      title,
+      description,
+      tags,
+      productIds,
+      shopIds,
+    });
+  }
+
+  @Delete(':postId')
+  @Bind(Req(), Param('postId'))
+  async remove(req, postId) {
+    const userId = req.user?.sub;
+    if (!userId) throw new UnauthorizedException();
+
+    return this.comPostService.deleteComPost(userId, postId);
+  }
+
+  @Post(':postId/vote')
+  @Bind(Req(), Param('postId'), Body())
+  async vote(req, postId, body) {
+    const userId = req.user?.sub;
+    if (!userId) throw new UnauthorizedException();
+
+    return this.comPostService.voteComPost(userId, postId, body?.type);
   }
 }
