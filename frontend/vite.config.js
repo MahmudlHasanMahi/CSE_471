@@ -65,6 +65,7 @@ export default defineConfig({
     watch: { usePolling: true },
     proxy: {
       "/api": process.env.API_PROXY_TARGET || "http://localhost:3000",
+      "/auth": process.env.AUTH_PROXY_TARGET || "http://localhost:3001",
     },
   },
   build: {

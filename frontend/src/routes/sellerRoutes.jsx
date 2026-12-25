@@ -2,6 +2,7 @@ import Seller from "../pages/Seller/Seller";
 import MakePost from "../components/MakePost";
 import CommunityFeed from "../components/CommunityFeed";
 import Products from "../components/Products";
+import Availability from "../pages/availability/Availability";
 const sellerRoutes = [
   {
     path: "/seller",
@@ -13,6 +14,7 @@ const sellerRoutes = [
       { path: "shops-bazaars", element: <MakePost /> },
       { path: "my-purchases", element: <MakePost /> },
       { path: "products", element: <Products /> },
+      { path: "availability", element: <Availability management /> },
     ],
   },
 ];

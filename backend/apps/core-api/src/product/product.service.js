@@ -8,6 +8,7 @@ const MAX_LIMIT = 100;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const USER_PRODUCT_SOURCE = 'customer';
+const MAX_SOURCE_PRICE = 99999999.99;
 const SORT_OPTIONS = {
   name: { name: 'asc' },
   price_asc: { sourcePrice: 'asc' },
@@ -50,19 +51,21 @@ export class ProductService {
       const existing = await this.prisma.product.findUnique({
         where: { id: productId },
       });
-      if (existing) return existing;
+      if (existing?.isActive) return existing;
     }
 
     const existingUserProduct = await this.prisma.product.findFirst({
       where: {
         name: { equals: String(item.name ?? '').trim(), mode: 'insensitive' },
         source: USER_PRODUCT_SOURCE,
+        isActive: true,
       },
       orderBy: { createdAt: 'asc' },
     });
     if (existingUserProduct) return existingUserProduct;
 
     const categoryId = await this.resolveCategoryId(item.category);
+    const { sizeValue, price } = item;
 
     return this.prisma.product.create({
       data: {
@@ -71,10 +74,15 @@ export class ProductService {
         brand: null,
         description: null,
         imageUrl: null,
-        quantity: item.sizeValue ?? 0,
+        packageQuantity: Number.isFinite(sizeValue) && sizeValue >= 0.001 && sizeValue <= 9999999.999
+          ? sizeValue
+          : null,
         unit: item.sizeUnit || 'pcs',
         tags: [],
         source: USER_PRODUCT_SOURCE,
+        sourcePrice: Number.isFinite(price) && price >= 0 && price <= MAX_SOURCE_PRICE
+          ? price
+          : 0,
       },
     });
   }
@@ -123,7 +131,7 @@ export class ProductService {
     const maxPrice = toPrice(params.maxPrice);
     const sort = Object.hasOwn(SORT_OPTIONS, params.sort) ? params.sort : 'name';
 
-    const where = {};
+    const where = { isActive: true };
 
     // Matches the category itself and its direct subcategories.
     if (UUID_PATTERN.test(categoryId)) {
@@ -183,7 +191,7 @@ export class ProductService {
         id: true,
         name: true,
         parentId: true,
-        _count: { select: { products: true } },
+        _count: { select: { products: { where: { isActive: true } } } },
       },
     });
     const sum = (rows) => rows.reduce((total, row) => total + row._count.products, 0);
@@ -208,8 +216,10 @@ export class ProductService {
       concat_ws(' - ', p.brand, p.name) AS label,
       MAX(similarity(t.tag, ${query}))::float8 AS score
     FROM products p
-    CROSS JOIN LATERAL unnest(p.tags) AS t(tag)
-    WHERE similarity(t.tag, ${query}) >= ${threshold}
+    CROSS JOIN LATERAL unnest(p.tags || ARRAY[
+      p.name, p.brand, p.variant, concat_ws(' ', p.brand, p.name, p.variant)
+    ]) AS t(tag)
+    WHERE p.is_active AND similarity(t.tag, ${query}) >= ${threshold}
     GROUP BY p.id
     ORDER BY score DESC
     LIMIT ${limit}
@@ -230,7 +240,10 @@ export class ProductService {
         word_similarity(terms.term, lower(t.tag))::float8 AS sim
       FROM products p
       CROSS JOIN terms
-      CROSS JOIN LATERAL unnest(p.tags) AS t(tag)
+      CROSS JOIN LATERAL unnest(p.tags || ARRAY[
+        p.name, p.brand, p.variant, concat_ws(' ', p.brand, p.name, p.variant)
+      ]) AS t(tag)
+      WHERE p.is_active AND t.tag IS NOT NULL
       ORDER BY p.id, terms.term, sim DESC
     )
     SELECT

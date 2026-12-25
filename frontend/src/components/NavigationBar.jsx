@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import {
   Box,
-  Avatar,
   Button,
   ButtonBase,
   ClickAwayListener,
@@ -29,6 +28,9 @@ import { Profile } from "./Profile";
 const NAV_ITEMS = [
   { label: "Community", to: "/community" },
   { label: "Products", to: "/community/products" },
+  { label: "Availability", to: "/community/availability" },
+  { label: "Unit prices", to: "/community/unit-prices" },
+  { label: "Route planner", to: "/community/route-planner" },
   { label: "Price Trends", to: "/community/price-trends" },
   { label: "Make Post", to: "/community/make-post" },
   { label: "Shops & Bazaars", to: "/community/shops-bazaars" },
@@ -290,7 +292,10 @@ const NavigationBar = () => {
         }}
       >
         <Box sx={{ display: "flex" }}>
-          {NAV_ITEMS.map(({ label, to }) => {
+          {NAV_ITEMS.map(({ label, to: configuredTo }) => {
+            const to = label === "Availability" && pathname.startsWith("/seller")
+              ? "/seller/availability"
+              : configuredTo;
             const active = isActive(pathname, to);
             return (
               <Link
