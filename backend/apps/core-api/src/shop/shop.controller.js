@@ -19,11 +19,13 @@ export class ShopController {
   }
 
   @Get()
+  @UseGuards(JwtAuthGuard)
   findAll() {
     return this.shopService.findAll();
   }
 
   @Get('search')
+  @UseGuards(JwtAuthGuard)
   @Bind(Query('name'))
   searchByName(name) {
     return this.shopService.searchByName(name);

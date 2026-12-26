@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Avatar,
   Box,
@@ -147,8 +147,8 @@ const getInitialForm = () => ({
   date: today(),
   notes: "None",
   shopId: "",
-  shop: "Karim General Store",
-  location: "Mirpur 10, Dhaka",
+  shop: "",
+  location: "",
   latitude: "",
   longitude: "",
   items: [
@@ -253,6 +253,7 @@ const NumberField = ({
         if (trim(value) !== "")
           onChange(String(Math.max(min, Number(value) || 0)));
       }}
+      type="text"
       error={error}
       helperText={helperText}
       inputProps={{ inputMode: integer ? "numeric" : "decimal" }}
@@ -357,9 +358,32 @@ const StepTabs = ({ active = 0, onSelect }) => (
 const MAX_SIZE = 10 * 1024 * 1024; // 10 MB
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
+const formatFileSize = (bytes) => {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "";
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+};
+
 const ReceiptCard = ({ onExtracted }) => {
   const scan = useScanReceipt();
   const [fileError, setFileError] = useState("");
+  const [preview, setPreview] = useState(null); // { url, name, size }
+  const previewUrlRef = useRef("");
+
+  const clearPreview = () => {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = "";
+    }
+    setPreview(null);
+  };
+
+  useEffect(
+    () => () => {
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    },
+    [],
+  );
 
   const handleFile = (file) => {
     if (!file) return;
@@ -373,8 +397,19 @@ const ReceiptCard = ({ onExtracted }) => {
       return;
     }
 
+    clearPreview();
+    const url = URL.createObjectURL(file);
+    previewUrlRef.current = url;
+    setPreview({ url, name: file.name, size: file.size });
     setFileError("");
     scan.mutate(file, { onSuccess: onExtracted });
+  };
+
+  const handleRemove = () => {
+    if (scan.isPending) return;
+    clearPreview();
+    scan.reset();
+    setFileError("");
   };
 
   const error = fileError || scan.error?.message;
@@ -396,7 +431,8 @@ const ReceiptCard = ({ onExtracted }) => {
           }}
           sx={{
             display: "block",
-            py: 5,
+            py: preview ? 2 : 5,
+            px: preview ? 2 : 0,
             textAlign: "center",
             cursor: scan.isPending ? "progress" : "pointer",
             border: `1.5px dashed ${colors.border}`,
@@ -415,7 +451,139 @@ const ReceiptCard = ({ onExtracted }) => {
             }}
           />
 
-          {scan.isPending ? (
+          {preview ? (
+            <Box>
+              <Box
+                sx={{
+                  position: "relative",
+                  display: "flex",
+                  justifyContent: "center",
+                  alignItems: "center",
+                  borderRadius: 1,
+                  overflow: "hidden",
+                  bgcolor: "background.paper",
+                  border: `1px solid ${colors.border}`,
+                }}
+              >
+                <Box
+                  component="img"
+                  src={preview.url}
+                  alt={`Receipt preview: ${preview.name}`}
+                  sx={{
+                    display: "block",
+                    maxWidth: "100%",
+                    maxHeight: 280,
+                    width: "auto",
+                    height: "auto",
+                    objectFit: "contain",
+                  }}
+                />
+                {scan.isPending && (
+                  <Box
+                    sx={{
+                      position: "absolute",
+                      inset: 0,
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 1,
+                      bgcolor: "rgba(255,255,255,0.75)",
+                    }}
+                  >
+                    <CircularProgress size={32} />
+                    <Typography sx={{ fontWeight: 700 }}>
+                      Reading your receipt…
+                    </Typography>
+                  </Box>
+                )}
+              </Box>
+
+              <Box
+                sx={{
+                  mt: 1.5,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 1.5,
+                  flexWrap: "wrap",
+                  textAlign: "left",
+                }}
+              >
+                <Box sx={{ minWidth: 0, flex: 1 }}>
+                  <Typography
+                    variant="body2"
+                    fontWeight={700}
+                    noWrap
+                    title={preview.name}
+                  >
+                    {preview.name}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {formatFileSize(preview.size)} ·{" "}
+                    <Box
+                      component="span"
+                      sx={{
+                        color: scan.isError ? "error.main" : "success.main",
+                      }}
+                    >
+                      {scan.isPending
+                        ? "Reading receipt…"
+                        : scan.isError
+                          ? "Could not read receipt"
+                          : "Receipt attached"}
+                    </Box>
+                  </Typography>
+                </Box>
+
+                <Box
+                  sx={{ display: "flex", alignItems: "center", gap: 0.5 }}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }}
+                >
+                  <Button
+                    component="a"
+                    href={preview.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    size="small"
+                    variant="outlined"
+                    onClick={(e) => e.stopPropagation()}
+                    sx={{ minWidth: 0, px: 1.5 }}
+                  >
+                    View
+                  </Button>
+                  {!scan.isPending && (
+                    <IconButton
+                      size="small"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        handleRemove();
+                      }}
+                      aria-label="Remove receipt preview"
+                      title="Remove receipt"
+                    >
+                      <DeleteOutlinedIcon fontSize="small" />
+                    </IconButton>
+                  )}
+                </Box>
+              </Box>
+
+              {!scan.isPending && (
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  display="block"
+                  mt={1}
+                >
+                  Click or drop another image to replace
+                </Typography>
+              )}
+            </Box>
+          ) : scan.isPending ? (
             <>
               <CircularProgress size={32} />
               <Typography sx={{ fontWeight: 700 }} mt={1}>
@@ -463,61 +631,96 @@ const ReceiptCard = ({ onExtracted }) => {
   );
 };
 
-// Product name input. Sends what the user types to the server (debounced)
-// and shows the server's results in the dropdown.
+// Product name input. Sends what the user types to the server (debounced),
+// shows matching catalog products, and also lets the user keep a custom name
+// for a product that isn't in the system yet.
 // Server response shape: { results: [{ id, label }] }
 const ProductNameField = ({
-  value, // selected product label
-  productId, // selected product id
+  value, // current product name (catalog label or custom text)
+  productId, // selected product id, empty for a new/custom product
   onSelect, // called with { id, label } or null
   error,
   helperText,
 }) => {
-  const [inputValue, setInputValue] = useState(value || "");
+  const textValue = value || "";
+  const inputValue = textValue;
 
-  // Don't search when the box just shows the already-selected label
-  const search = inputValue === value ? "" : inputValue.trim();
+  // Search while typing a custom name too, but not right after selecting a
+  // catalog product (the selected label is already shown).
+  const search =
+    productId && inputValue.trim() === textValue.trim()
+      ? ""
+      : inputValue.trim();
   const debouncedSearch = useDebounce(search, 300);
   const { data, isFetching, isError } = useGetProducts(debouncedSearch);
 
   const fetched = debouncedSearch ? (data?.results ?? []) : [];
 
-  // Keep the current value in the options so the field can still display it
-  const selected = value ? { id: productId || undefined, label: value } : null;
+  // Only a catalog selection is stored as the Autocomplete value. A custom
+  // product name stays in the controlled inputValue (value = null), so MUI
+  // never treats it as an unmatched option and clears it on blur.
+  const selected = value && productId ? { id: productId, label: value } : null;
   const options =
-    selected && !fetched.some((p) => p.label === value)
+    selected && !fetched.some((p) => p.id === selected.id)
       ? [selected, ...fetched]
       : fetched;
 
+  const isNewProduct = Boolean(textValue.trim()) && !productId;
+
   const noOptionsText = isError
-    ? "Couldn't load products"
+    ? "Couldn't load products. You can still use this name."
     : !debouncedSearch
-      ? "Type to search products"
-      : "No matching product found";
+      ? "Type to search or add a new product"
+      : "No matching product found. You can still use this name.";
+
+  const labelOf = (option) =>
+    typeof option === "string" ? option : (option?.label ?? "");
 
   return (
     <Autocomplete
       fullWidth
+      freeSolo
+      clearOnBlur={false}
+      autoSelect={false}
       options={options}
       value={selected}
       inputValue={inputValue}
-      onInputChange={(_e, text) => setInputValue(text)}
-      onChange={(_e, option) => onSelect(option)}
+      onInputChange={(_e, text, reason) => {
+        if (reason === "input" || reason === "clear") {
+          onSelect(text.trim() ? { id: "", label: text } : null);
+        }
+      }}
+      onChange={(_e, option, reason) => {
+        if (typeof option === "string") {
+          onSelect(option.trim() ? { id: "", label: option } : null);
+        } else if (option && typeof option === "object") {
+          onSelect({ id: option.id ?? "", label: option.label ?? "" });
+        } else if (reason === "clear") {
+          onSelect(null);
+        }
+      }}
       filterOptions={(x) => x} // the server does the filtering
-      getOptionLabel={(o) => o?.label ?? ""}
-      isOptionEqualToValue={(o, v) =>
-        o.id && v.id ? o.id === v.id : o.label === v.label
+      getOptionLabel={labelOf}
+      isOptionEqualToValue={(option, selectedValue) =>
+        option?.id && selectedValue?.id
+          ? option.id === selectedValue.id
+          : labelOf(option) === labelOf(selectedValue)
       }
-      getOptionKey={(o) => o.id ?? o.label}
+      getOptionKey={(o) => (typeof o === "string" ? o : (o?.id ?? labelOf(o)))}
       loading={isFetching}
       noOptionsText={noOptionsText}
       loadingText="Searching…"
       renderInput={(params) => (
         <TextField
           {...params}
-          placeholder="Search and select a product"
+          placeholder="Search or type a new product name"
           error={error}
-          helperText={helperText}
+          helperText={
+            helperText ||
+            (isNewProduct
+              ? "New product — this name will be saved when you submit."
+              : "")
+          }
           slotProps={{
             ...params.slotProps,
             input: {
@@ -555,10 +758,21 @@ const ProductCard = ({
   const hasErrors = Object.keys(errors).length > 0;
   const complete = isItemComplete(item);
 
-  // Called when the user picks a product from the server results
+  // Picking a catalog product keeps its id; typing a custom name clears the id
+  // so the backend creates a new customer product during post submission.
   const handleSelectProduct = (option) => {
-    change("productId")(option ? option.id : "");
-    change("name")(option ? option.label : "");
+    if (!option) {
+      change("productId")("");
+      change("name")("");
+      return;
+    }
+    if (typeof option === "string") {
+      change("productId")("");
+      change("name")(option);
+      return;
+    }
+    change("productId")(option.id ?? "");
+    change("name")(option.label ?? "");
   };
 
   return (
@@ -840,8 +1054,6 @@ const HelpCard = () => (
   </Paper>
 );
 
-/* ---------- page ---------- */
-
 function SubmittingOverlay({ open, itemCount = 1 }) {
   return (
     <Backdrop
@@ -925,6 +1137,18 @@ export default function MakePost() {
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const createPost = useCreatePost();
+  const pageTopRef = useRef(null);
+  const didMountRef = useRef(false);
+
+  // Move to the top of the form whenever the visible step changes (Next,
+  // Back, tab click, returning to a step after a validation error, or submit).
+  useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
+    pageTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [step, submitted]);
 
   // Post-level fields: date, notes, shop, location
   const set = (key) => (value) => {
@@ -933,13 +1157,11 @@ export default function MakePost() {
   };
   const onText = (key) => (e) => set(key)(e.target.value);
 
-  // Product-level fields
   const updateItem = (id, key, value) => {
     setForm((f) => ({
       ...f,
       items: f.items.map((it) => (it.id === id ? { ...it, [key]: value } : it)),
     }));
-    // Clear only this product's error for this field
     setErrors((e) => {
       if (!e.items?.[id]?.[key]) return e;
       const rest = { ...e.items[id] };
@@ -1096,7 +1318,16 @@ export default function MakePost() {
       {/* Full-screen loading state while the post is being created */}
       <SubmittingOverlay open={submitting} itemCount={form.items.length} />
 
-      <Box sx={{ maxWidth: 1240, mx: "auto", px: 3, pt: 5 }}>
+      <Box
+        ref={pageTopRef}
+        sx={{
+          maxWidth: 1240,
+          mx: "auto",
+          px: 3,
+          pt: 5,
+          scrollMarginTop: "80px",
+        }}
+      >
         {/* Page title */}
         <Box
           sx={{
