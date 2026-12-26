@@ -163,6 +163,13 @@ docker compose down
 
 # Stop and delete all volumes, including the database
 docker compose down -v
+
+# Apply new migrations for schema changes
+docker compose exec core-api npx prisma migrate dev --schema apps/core-api/prisma/schema.prisma --name your_migration_name
+```
+```bash
+# printing all contents of a table in database
+docker compose exec database psql -U postgres -d bazar_db -c "SELECT * FROM core.com_posts;"
 ```
 
 `backend_node_modules` is shared by `core-api` and `auth-service`. If you add a backend dependency while containers are already running, install it into the shared volume or rebuild:

@@ -4,6 +4,7 @@ import { AppService } from './app.service';
 import { ProfilesModule } from './profiles/profiles.module';
 import { PostModule } from './post/post.module';
 import { ProductModule } from './product/product.module';
+import { ComPostModule } from './com_post/com_post.module';
 import { ShopModule } from './shop/shop.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { AvailabilityModule } from './availability/availability.module';
@@ -15,6 +16,7 @@ import { RoutesModule } from './routes/routes.module';
     ProfilesModule,
     PostModule,
     ProductModule,
+    ComPostModule,
     ShopModule,
     CatalogModule,
     AvailabilityModule,

@@ -33,15 +33,12 @@ function mpaFallback() {
 
     const [section, ...rest] = segments;
     if (!MPA_PAGES.includes(section)) return next();
-    const sourceDirectory = section === "seller" ? "Seller" : section;
 
     if (rest.length === 1 && rest[0] === "index.html") {
-      if (sourceDirectory !== section)
-        req.url = `/${sourceDirectory}/index.html${query}`;
       return next();
     }
 
-    req.url = `/${sourceDirectory}/index.html${query}`;
+    req.url = `/${section}/index.html${query}`;
     return next();
   };
 

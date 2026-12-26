@@ -9,18 +9,28 @@ datasource db {
   url      = env("CORE_DATABASE_URL")
 }
 
+enum VoteType {
+  UP
+  DOWN
+}
+
 model Profile {
   id         String   @id @db.Uuid
   name       String
   avatarUrl  String?  @map("avatar_url")
   trustScore Int      @default(0) @map("trust_score")
+  points     Int      @default(0)
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
   posts                     Post[]
+  comPosts                  ComPost[]
+  comments                  Comment[]
   createdShops              Shop[]          @relation("ShopCreatedBy")
   updatedShopAvailabilities ShopProduct[]   @relation("AvailabilityUpdatedBy")
   shoppingRoutes            ShoppingRoute[]
+  comPostVotes              ComPostVote[]
+  commentVotes              CommentVote[]
 
   @@map("profiles")
 }
@@ -62,6 +72,8 @@ model Product {
   category     Category      @relation(fields: [categoryId], references: [id])
   postItems    PostItem[]
   shopProducts ShopProduct[]
+  comPosts     ComPost[]
+  comments     Comment[]
 
   @@index([categoryId])
   @@index([tags], type: Gin)
@@ -92,6 +104,8 @@ model Shop {
   posts        Post[]
   shopProducts ShopProduct[]
   routeStops   RouteStop[]
+  comPosts     ComPost[]
+  comments     Comment[]
 
   @@index([ownerId])
   @@index([createdById])
@@ -209,4 +223,83 @@ model RouteStop {
   @@unique([routeId, shopId])
   @@index([shopId])
   @@map("route_stops")
+}
+
+model ComPost {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  title       String
+  description String
+  tags        String[] @default([]) // user-entered flairs
+  upvotes     Int      @default(0)
+  downvotes   Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user     Profile       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  products Product[]
+  shops    Shop[]
+  comments Comment[]
+  votes    ComPostVote[]
+
+  @@index([userId])
+  @@index([createdAt])
+  @@index([tags], type: Gin)
+  @@map("com_posts")
+}
+
+model Comment {
+  id        String    @id @default(uuid()) @db.Uuid
+  comPostId String    @map("com_post_id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  parentId  String?   @map("parent_id") @db.Uuid
+  content   String
+  upvotes   Int       @default(0)
+  downvotes Int       @default(0)
+  deletedAt DateTime? @map("deleted_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  comPost  ComPost       @relation(fields: [comPostId], references: [id], onDelete: Cascade)
+  user     Profile       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  products Product[]
+  shops    Shop[]
+  votes    CommentVote[]
+
+  parent  Comment?  @relation("CommentReplies", fields: [parentId, comPostId], references: [id, comPostId], onDelete: Cascade)
+  replies Comment[] @relation("CommentReplies")
+
+  @@unique([id, comPostId])
+  @@index([comPostId, createdAt])
+  @@index([parentId])
+  @@index([userId])
+  @@map("comments")
+}
+
+model ComPostVote {
+  userId    String   @map("user_id") @db.Uuid
+  comPostId String   @map("com_post_id") @db.Uuid
+  type      VoteType
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user    Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comPost ComPost @relation(fields: [comPostId], references: [id], onDelete: Cascade)
+
+  @@id([userId, comPostId])
+  @@index([comPostId])
+  @@map("com_post_votes")
+}
+
+model CommentVote {
+  userId    String   @map("user_id") @db.Uuid
+  commentId String   @map("comment_id") @db.Uuid
+  type      VoteType
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user    Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@id([userId, commentId])
+  @@index([commentId])
+  @@map("comment_votes")
 }

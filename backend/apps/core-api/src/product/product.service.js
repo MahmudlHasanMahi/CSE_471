@@ -122,14 +122,19 @@ export class ProductService {
 
   async list(params = {}) {
     const page = toPositiveInt(params.page, 1);
-    const limit = Math.min(toPositiveInt(params.limit, DEFAULT_LIMIT), MAX_LIMIT);
+    const limit = Math.min(
+      toPositiveInt(params.limit, DEFAULT_LIMIT),
+      MAX_LIMIT,
+    );
     const categoryId = toText(params.categoryId);
     const idsText = toText(params.ids);
     const brand = toText(params.brand);
     const source = toText(params.source);
     const minPrice = toPrice(params.minPrice);
     const maxPrice = toPrice(params.maxPrice);
-    const sort = Object.hasOwn(SORT_OPTIONS, params.sort) ? params.sort : 'name';
+    const sort = Object.hasOwn(SORT_OPTIONS, params.sort)
+      ? params.sort
+      : 'name';
 
     const where = { isActive: true };
 
@@ -194,7 +199,8 @@ export class ProductService {
         _count: { select: { products: { where: { isActive: true } } } },
       },
     });
-    const sum = (rows) => rows.reduce((total, row) => total + row._count.products, 0);
+    const sum = (rows) =>
+      rows.reduce((total, row) => total + row._count.products, 0);
 
     const items = categories
       .filter((category) => !category.parentId)

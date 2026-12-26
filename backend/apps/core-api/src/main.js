@@ -72,7 +72,7 @@ function createAuthProxy() {
 
 const ACCESS_COOKIE = 'bazar_access_token';
 const LOGIN_PATH = '/login/';
-const PUBLIC_PATHS = ['/login', '/register'];
+const PUBLIC_PATHS = ['/login', '/register', '/registerseller'];
 const ROLE_HOME_PATHS = {
   seller: '/seller/',
   member: '/community/',
@@ -160,7 +160,6 @@ async function bootstrap() {
   app.use('/api/auth', createAuthProxy());
 
   app.use(async (req, res, next) => {
-    await new Promise((resolve) => setTimeout(resolve, 500));
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();
     if (req.path.startsWith('/api') || extname(req.path)) return next();
 

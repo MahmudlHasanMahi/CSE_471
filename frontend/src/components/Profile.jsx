@@ -1,5 +1,17 @@
-import { Box, Avatar, Button } from "@mui/material";
+import { useState } from "react";
+import {
+  Avatar,
+  Box,
+  Button,
+  Divider,
+  ListItemIcon,
+  Menu,
+  MenuItem,
+  Typography,
+} from "@mui/material";
+import LogoutIcon from "@mui/icons-material/Logout";
 import { useProfile } from "../api/user.api";
+import { useLogout } from "../api/auth.api";
 
 function initials(name) {
   if (!name) return "?";
@@ -13,11 +25,28 @@ function initials(name) {
 
 export const Profile = () => {
   const { data: profile, isLoading } = useProfile();
+  const logout = useLogout();
+  const [anchorEl, setAnchorEl] = useState(null);
+  const menuOpen = Boolean(anchorEl);
+
+  const handleOpen = (event) => setAnchorEl(event.currentTarget);
+  const handleClose = () => setAnchorEl(null);
+  const handleLogout = () => {
+    handleClose();
+    logout.mutate();
+  };
+
+  const name = profile?.name ?? "Account";
 
   return (
     <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
       <Button
         variant="contained"
+        onClick={handleOpen}
+        aria-haspopup="menu"
+        aria-expanded={menuOpen ? "true" : undefined}
+        aria-controls={menuOpen ? "profile-menu" : undefined}
+        disabled={logout.isPending}
         sx={{ height: 46, px: 2.5, borderRadius: 1 }}
         startIcon={
           <Avatar
@@ -35,8 +64,36 @@ export const Profile = () => {
           </Avatar>
         }
       >
-        {isLoading ? "Loading..." : (profile?.name ?? "Account")}
+        {isLoading ? "Loading..." : logout.isPending ? "Logging out..." : name}
       </Button>
+
+      <Menu
+        id="profile-menu"
+        anchorEl={anchorEl}
+        open={menuOpen}
+        onClose={handleClose}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        transformOrigin={{ vertical: "top", horizontal: "right" }}
+        slotProps={{ paper: { sx: { mt: 1, minWidth: 200 } } }}
+      >
+        <Box sx={{ px: 2, py: 1 }}>
+          <Typography variant="body2" fontWeight={700} noWrap>
+            {name}
+          </Typography>
+          {profile?.email && (
+            <Typography variant="caption" color="text.secondary" noWrap>
+              {profile.email}
+            </Typography>
+          )}
+        </Box>
+        <Divider />
+        <MenuItem onClick={handleLogout} disabled={logout.isPending}>
+          <ListItemIcon>
+            <LogoutIcon fontSize="small" />
+          </ListItemIcon>
+          {logout.isPending ? "Logging out..." : "Log out"}
+        </MenuItem>
+      </Menu>
     </Box>
   );
 };
