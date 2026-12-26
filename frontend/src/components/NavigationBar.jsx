@@ -31,7 +31,7 @@ const NAV_ITEMS = [
   { label: "Community", path: "" },
   { label: "Products", path: "products" },
   { label: "Price Trends", path: "price-trends" },
-  { label: "Make Post", path: "make-post" },
+  { label: "Make Post", path: "make-post", communityOnly: true },
   { label: "Shops & Bazaars", path: "shops-bazaars" },
   { label: "My Purchases", path: "my-purchases" },
 ];
@@ -268,7 +268,9 @@ const NavigationBar = () => {
 
   const root = sectionRoot(pathname);
   const productsPath = `${root}/products`;
-  const navItems = NAV_ITEMS.map(({ label, path }) => ({
+  const navItems = NAV_ITEMS.filter(
+    (item) => !(root === "/seller" && item.communityOnly),
+  ).map(({ label, path }) => ({
     label,
     to: path ? `${root}/${path}` : root,
   }));
