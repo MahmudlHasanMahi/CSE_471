@@ -160,19 +160,62 @@ export class ShopService {
       orderBy: { product: { name: 'asc' } },
     });
 
-    return listings.map(({ product, price, stockQty, inStock, updatedAt }) => ({
-      productId: product.id,
-      name: product.name,
-      brand: product.brand,
-      description: product.description,
-      imageUrl: product.imageUrl,
-      unit: product.unit,
-      category: product.category.name,
-      price,
-      stockQty,
-      inStock,
-      updatedAt,
-    }));
+    const ranges = await this.findPriceRanges(shopId);
+
+    return listings.map(({ product, stockQty, inStock, updatedAt }) => {
+      // No purchases yet: both values are the source price
+      const sourcePrice = Number(product.sourcePrice);
+      const { min = sourcePrice, max = sourcePrice } =
+        ranges.get(product.id) ?? {};
+
+      return {
+        productId: product.id,
+        name: product.name,
+        brand: product.brand,
+        description: product.description,
+        imageUrl: product.imageUrl,
+        unit: product.unit,
+        category: product.category.name,
+        minPrice: min,
+        maxPrice: max,
+        stockQty,
+        inStock,
+        updatedAt,
+      };
+    });
+  }
+
+  // Map of productId -> { min, max } from the product's 10 latest posts here
+  async findPriceRanges(shopId) {
+    const posts = await this.prisma.post.findMany({
+      where: { shopId },
+      orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+      select: { items: { select: { productId: true, price: true } } },
+    });
+
+    const ranges = new Map();
+    for (const { items } of posts) {
+      const counted = new Set(); // products already counted for this post
+
+      for (const { productId, price } of items) {
+        const range = ranges.get(productId) ?? {
+          min: Infinity,
+          max: -Infinity,
+          count: 0,
+        };
+        if (!counted.has(productId)) {
+          if (range.count === 10) continue;
+          range.count += 1;
+          counted.add(productId);
+        }
+
+        range.min = Math.min(range.min, Number(price));
+        range.max = Math.max(range.max, Number(price));
+        ranges.set(productId, range);
+      }
+    }
+
+    return ranges;
   }
 
   create(user, body = {}) {
