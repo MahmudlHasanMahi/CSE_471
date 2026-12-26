@@ -56,7 +56,10 @@ export class ShopService {
   }
 
   findAll() {
-    return this.prisma.shop.findMany({ orderBy: { createdAt: 'desc' } });
+    return this.prisma.shop.findMany({
+      where: { isActive: true },
+      orderBy: { createdAt: 'desc' },
+    });
   }
 
   async searchByName(name, { limit = 20, threshold = 0.3 } = {}) {
@@ -80,6 +83,7 @@ export class ShopService {
         s.is_verified AS "isVerified"
       FROM shops s
       JOIN terms t ON word_similarity(t.term, lower(s.name)) >= ${threshold}
+      WHERE s.is_active
       GROUP BY s.id
       ORDER BY
         count(*) DESC,
@@ -128,7 +132,7 @@ export class ShopService {
       const existing = await this.prisma.shop.findUnique({
         where: { id: shopId },
       });
-      if (existing) return existing;
+      if (existing?.isActive) return existing;
     }
 
     const name = text(shop.name, 'Shop name', 120, true);
@@ -137,9 +141,9 @@ export class ShopService {
     const longitude = coordinate(shop.longitude, 180, 'longitude');
 
     const existingByName = await this.prisma.shop.findFirst({
-      where: { name: { equals: name, mode: 'insensitive' } },
+      where: { name: { equals: name, mode: 'insensitive' }, isActive: true },
     });
-    if (existingByName) return existingByName;
+      if (existingByName?.isActive) return existingByName;
 
     return this.prisma.shop.create({
       data: {

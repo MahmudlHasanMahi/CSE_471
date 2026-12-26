@@ -1,4 +1,4 @@
 import mount from "../src/mount";
-import App from "../src/App";
+import LoginPage from "../src/pages/login/LoginPage";
 
-mount(App);
+mount(LoginPage);
