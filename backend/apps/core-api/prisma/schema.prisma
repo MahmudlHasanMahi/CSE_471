@@ -64,6 +64,7 @@ model Product {
   updatedAt   DateTime @updatedAt @map("updated_at")
 
   category  Category   @relation(fields: [categoryId], references: [id])
+  shopProducts ShopProductTemp[]
   comPosts  ComPost[]
   comments  Comment[]
   postItems PostItem[]
@@ -91,6 +92,7 @@ model Shop {
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   createdBy Profile?  @relation("ShopCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  shopProducts ShopProductTemp[]
   posts     Post[]
   comPosts  ComPost[]
   comments  Comment[]

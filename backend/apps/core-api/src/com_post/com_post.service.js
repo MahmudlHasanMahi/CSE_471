@@ -223,6 +223,7 @@ export class ComPostService {
 
     // Step 1: Fuzzy-match and rank IDs in Postgres using pg_trgm, while
     // respecting optional productId, shopId, and tag filters.
+    // RAW SQL because of Fuzzy search
     const [result] = await this.prisma.$queryRaw`
       WITH scored AS (
         SELECT
