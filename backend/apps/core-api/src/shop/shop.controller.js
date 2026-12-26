@@ -3,6 +3,7 @@ import {
   Controller,
   Dependencies,
   Get,
+  Param,
   Query,
   Post,
   UseGuards,
@@ -27,6 +28,14 @@ export class ShopController {
   @Bind(Query('name'))
   searchByName(name) {
     return this.shopService.searchByName(name);
+  }
+
+  // GET /shops/:id/products
+  // GET /shops/:id/products?product_id=...
+  @Get(':id/products')
+  @Bind(Param('id'), Query('product_id'))
+  findProducts(id, productId) {
+    return this.shopService.findProducts(id, productId);
   }
 
   @Post()

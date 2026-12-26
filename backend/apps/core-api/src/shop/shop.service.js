@@ -1,4 +1,9 @@
-import { BadRequestException, Dependencies, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Dependencies,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
 const SHOP_TYPES = ['physical', 'online'];
@@ -87,6 +92,46 @@ export class ShopService {
         s.name ASC
       LIMIT ${take}
     `;
+  }
+
+  // All products listed in one shop, including out-of-stock ones.
+  // With productId: only that product, or [] if the shop doesn't list it.
+  // Reads the temporary ShopProductTemp table: when the real table arrives,
+  // change the query here and keep the returned shape the same.
+  async findProducts(shopId, productId) {
+    if (!UUID_PATTERN.test(shopId)) {
+      throw new BadRequestException('A valid shop id is required');
+    }
+
+    if (productId !== undefined && !UUID_PATTERN.test(productId)) {
+      throw new BadRequestException('A valid product_id is required');
+    }
+
+    const shop = await this.prisma.shop.findUnique({
+      where: { id: shopId },
+      select: { id: true },
+    });
+    if (!shop) throw new NotFoundException(`Shop ${shopId} not found`);
+
+    const listings = await this.prisma.shopProductTemp.findMany({
+      where: { shopId, ...(productId !== undefined ? { productId } : {}) },
+      include: { product: { include: { category: true } } },
+      orderBy: { product: { name: 'asc' } },
+    });
+
+    return listings.map(({ product, price, stockQty, inStock, updatedAt }) => ({
+      productId: product.id,
+      name: product.name,
+      brand: product.brand,
+      description: product.description,
+      imageUrl: product.imageUrl,
+      unit: product.unit,
+      category: product.category.name,
+      price,
+      stockQty,
+      inStock,
+      updatedAt,
+    }));
   }
 
   create(user, body = {}) {

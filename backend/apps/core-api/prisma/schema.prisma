@@ -100,6 +100,24 @@ model Shop {
   @@map("shops")
 }
 
+model ShopProductTemp {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  shopId    String   @map("shop_id") @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  inStock   Boolean  @default(true) @map("in_stock")
+  stockQty  Decimal? @map("stock_qty") @db.Decimal(10, 3)
+  price     Decimal? @db.Decimal(10, 2)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  shop    Shop    @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([shopId, productId])
+  @@index([productId])
+  @@index([shopId])
+  @@map("shop_products")
+}
+
 model PendingProduct {
   id   String @id @default(uuid()) @db.Uuid
   name String
