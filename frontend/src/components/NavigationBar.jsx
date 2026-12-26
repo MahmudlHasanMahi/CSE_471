@@ -39,7 +39,10 @@ const isActive = (pathname, to) => {
   const cleanPath = pathname.replace(/\/+$/, "") || "/";
   const cleanTo = to.replace(/\/+$/, "") || "/";
   if (cleanPath === cleanTo) return true;
-  if (cleanTo === "/community") return false; // don't mark Community active for children
+  // Community stays active on its own sub-pages, but not on the other tabs
+  if (cleanTo === "/community") {
+    return /^\/community\/(posts|profile)(\/|$)/.test(cleanPath);
+  }
   return cleanPath.startsWith(`${cleanTo}/`);
 };
 
@@ -238,7 +241,20 @@ const Header = ({ urlSearch, onSearch }) => (
         </Box>
       </Box>
       <SearchBox key={urlSearch} urlSearch={urlSearch} onSearch={onSearch} />
-      <Profile />
+      <Box
+        component={NavLink}
+        to="/community/profile"
+        aria-label="Profile"
+        sx={{
+          display: "inline-flex",
+          alignItems: "center",
+          textDecoration: "none",
+          color: "inherit",
+          borderRadius: "999px",
+        }}
+      >
+        <Profile />
+      </Box>
     </Box>
   </Box>
 );

@@ -25,6 +25,21 @@ export class PostService {
     });
   }
 
+  // All purchase posts of the signed-in user, by purchase date
+  findMine(user, order) {
+    if (!user?.sub) {
+      throw new BadRequestException('A signed-in user is required');
+    }
+
+    const direction = order === 'asc' ? 'asc' : 'desc';
+
+    return this.prisma.post.findMany({
+      where: { userId: user.sub },
+      orderBy: [{ date: direction }, { createdAt: direction }],
+      include: { items: true, shop: true },
+    });
+  }
+
   async findOne(id) {
     const post = await this.prisma.post.findUnique({
       where: { id },

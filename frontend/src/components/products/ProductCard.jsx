@@ -112,7 +112,7 @@ export default function ProductCard({ product }) {
               "& .MuiButton-endIcon > *:nth-of-type(1)": { fontSize: 16 },
             }}
           >
-            Buy from Nearby Store
+            Add to Cart
           </Button>
         </Box>
       </Box>

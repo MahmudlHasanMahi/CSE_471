@@ -63,6 +63,14 @@ export class PostController {
     return this.postService.findAll();
   }
 
+  // GET /posts/mine?order=asc|desc   (must stay above ':id')
+  @Get('mine')
+  @UseGuards(JwtAuthGuard)
+  @BindRequest()
+  findMine(request) {
+    return this.postService.findMine(request.user, request.query.order);
+  }
+
   @Get(':id')
   @Bind(Param('id'))
   findOne(id) {
