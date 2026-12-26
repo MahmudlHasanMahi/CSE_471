@@ -38,6 +38,13 @@ export class ShopController {
     return this.shopService.findProducts(id, productId);
   }
 
+  // GET /shops/nearby?lat=23.78&lng=90.40&km=1
+  @Get('nearby')
+  @Bind(Query('lat'), Query('lng'), Query('km'))
+  findNearby(lat, lng, km) {
+    return this.shopService.findNearby(lat, lng, km);
+  }
+
   @Post()
   @UseGuards(JwtAuthGuard)
   @BindRequest()

@@ -64,6 +64,47 @@ export class ShopService {
     return this.prisma.shop.findMany({ orderBy: { createdAt: 'desc' } });
   }
 
+  // Shops within `km` (straight line) of the user, nearest first
+  async findNearby(lat, lng, km) {
+    const latitude = coordinate(lat, 90, 'lat');
+    const longitude = coordinate(lng, 180, 'lng');
+    if (latitude === null || longitude === null) {
+      throw new BadRequestException('lat and lng are required');
+    }
+
+    const radius = Number(km);
+    if (!Number.isFinite(radius) || radius <= 0 || radius > 100) {
+      throw new BadRequestException('km must be a number above 0, up to 100');
+    }
+
+    // Haversine formula; 6371 is the Earth's radius in km
+    return this.prisma.$queryRaw`
+      SELECT * FROM (
+        SELECT
+          id,
+          name,
+          location,
+          address,
+          latitude::float8 AS latitude,
+          longitude::float8 AS longitude,
+          shop_type AS "shopType",
+          is_verified AS "isVerified",
+          6371 * 2 * asin(least(1, sqrt(
+            power(sin(radians(latitude::float8 - ${latitude}::float8) / 2), 2) +
+            cos(radians(${latitude}::float8)) * cos(radians(latitude::float8)) *
+            power(sin(radians(longitude::float8 - ${longitude}::float8) / 2), 2)
+          ))) AS "distanceKm"
+        FROM shops
+        WHERE latitude IS NOT NULL
+          AND longitude IS NOT NULL
+          AND shop_type = 'physical'
+          AND status NOT IN ('closed', 'hidden')
+      ) AS nearby
+      WHERE "distanceKm" <= ${radius}::float8
+      ORDER BY "distanceKm"
+    `;
+  }
+
   async searchByName(name, { limit = 20, threshold = 0.3 } = {}) {
     const query = typeof name === 'string' ? name.trim() : '';
     if (!query) return [];
