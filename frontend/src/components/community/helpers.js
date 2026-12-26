@@ -1,4 +1,6 @@
+import { useLocation } from "react-router-dom";
 import { colors } from "../../../theme";
+import { sectionRoot } from "../../utils";
 
 // Tints from the Figma file that theme.js does not define
 export const tints = {
@@ -79,7 +81,10 @@ export const plural = (count, word) => {
   return `${count} ${word === "reply" ? "replies" : `${word}s`}`;
 };
 
-export const postPath = (postId) => `/community/posts/${postId}`;
+export const useSectionRoot = () => sectionRoot(useLocation().pathname);
+
+export const postPath = (postId, root = "/community") =>
+  `${root}/posts/${postId}`;
 
 // Flattens "load more" pages, dropping repeats caused by items added meanwhile
 export function flattenPages(data, field) {

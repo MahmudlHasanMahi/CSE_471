@@ -1,6 +1,6 @@
 import { Alert, Avatar, Box, Button, Link, Typography } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
-import { flairColor, initials, tints } from "./helpers";
+import { flairColor, initials, tints, useSectionRoot } from "./helpers";
 
 export function UserAvatar({ user, size = 30, bgcolor = tints.cream }) {
   return (
@@ -75,6 +75,7 @@ export function LinkedChips({ products, shops, bgcolor, muted }) {
 }
 
 export function Breadcrumbs({ trail = [], current }) {
+  const root = useSectionRoot();
   return (
     <Typography
       component="nav"
@@ -84,7 +85,7 @@ export function Breadcrumbs({ trail = [], current }) {
       {["Home", ...trail].map((label) => (
         <span key={label}>
           {label === "Community" ? (
-            <Link component={RouterLink} to="/community" color="inherit">
+            <Link component={RouterLink} to={root} color="inherit">
               {label}
             </Link>
           ) : (

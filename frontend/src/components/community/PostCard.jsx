@@ -4,15 +4,16 @@ import { useVoteComPost } from "../../api/community.api";
 import VoteControl from "./VoteControl";
 import { Flairs, LinkedChips, UserAvatar } from "./parts";
 import { PostOwnerMenu, ShareButton } from "./PostActions";
-import { cardSx, plural, postPath, timeAgo, tints } from "./helpers";
+import { cardSx, plural, postPath, timeAgo, tints, useSectionRoot } from "./helpers";
 
 const actionSx = { fontSize: 12, fontWeight: 600, color: "primary.main" };
 
 function Title({ post, size }) {
+  const root = useSectionRoot();
   return (
     <Link
       component={RouterLink}
-      to={postPath(post.id)}
+      to={postPath(post.id, root)}
       sx={{
         fontSize: size,
         fontWeight: 600,
@@ -49,6 +50,7 @@ const above = { position: "relative", zIndex: 1 };
 // Feed card: votes on the left
 export function PostCard({ post, viewerId }) {
   const vote = useVoteComPost();
+  const root = useSectionRoot();
 
   return (
     <Box component="article" sx={{ ...cardSx, position: "relative", display: "flex", gap: "16px" }}>
@@ -69,7 +71,7 @@ export function PostCard({ post, viewerId }) {
           <Typography sx={actionSx}>{plural(post._count.comments, "comment")}</Typography>
           <Link
             component={RouterLink}
-            to={`${postPath(post.id)}#reply`}
+            to={`${postPath(post.id, root)}#reply`}
             sx={{ ...above, fontSize: 12, fontWeight: 500, color: "text.secondary" }}
           >
             Reply

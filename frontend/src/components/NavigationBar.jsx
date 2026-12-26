@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import {
   Box,
-  Avatar,
   Button,
   ButtonBase,
   ClickAwayListener,
@@ -23,30 +22,33 @@ import StorefrontOutlinedIcon from "@mui/icons-material/StorefrontOutlined";
 import SearchIcon from "@mui/icons-material/Search";
 import CloseIcon from "@mui/icons-material/Close";
 import { useGetProducts } from "../api/product.api";
+import { sectionRoot } from "../utils";
 import { Profile } from "./Profile";
 
-// Community section routes are nested under /community (see src/routes/communityRoutes.jsx)
+// Community/seller section routes are nested under /community or /seller
+// (see src/routes/communityRoutes.jsx and src/routes/sellerRoutes.jsx)
 const NAV_ITEMS = [
-  { label: "Community", to: "/community" },
-  { label: "Products", to: "/community/products" },
-  { label: "Price Trends", to: "/community/price-trends" },
-  { label: "Make Post", to: "/community/make-post" },
-  { label: "Shops & Bazaars", to: "/community/shops-bazaars" },
-  { label: "My Purchases", to: "/community/my-purchases" },
+  { label: "Community", path: "" },
+  { label: "Products", path: "products" },
+  { label: "Price Trends", path: "price-trends" },
+  { label: "Make Post", path: "make-post", communityOnly: true },
+  { label: "Shops & Bazaars", path: "shops-bazaars" },
+  { label: "My Purchases", path: "my-purchases" },
 ];
 
-const isActive = (pathname, to) => {
+const isActive = (pathname, to, root) => {
   const cleanPath = pathname.replace(/\/+$/, "") || "/";
   const cleanTo = to.replace(/\/+$/, "") || "/";
   if (cleanPath === cleanTo) return true;
   // Community stays active on its own sub-pages, but not on the other tabs
-  if (cleanTo === "/community") {
-    return /^\/community\/(posts|profile)(\/|$)/.test(cleanPath);
+  if (cleanTo === root) {
+    const rest = cleanPath.startsWith(root)
+      ? cleanPath.slice(root.length)
+      : "";
+    return /^\/(posts|profile)(\/|$)/.test(rest);
   }
   return cleanPath.startsWith(`${cleanTo}/`);
 };
-
-const PRODUCTS_PATH = "/community/products";
 
 // Suggestions come from POST /products/search-by-tag. Picking one only fills the box;
 // submitting runs the search on the Products page (?search=...).
@@ -190,7 +192,7 @@ function SearchBox({ urlSearch, onSearch }) {
   );
 }
 
-const Header = ({ urlSearch, onSearch }) => (
+const Header = ({ urlSearch, onSearch, root }) => (
   <Box
     sx={{
       bgcolor: "background.paper",
@@ -243,7 +245,7 @@ const Header = ({ urlSearch, onSearch }) => (
       <SearchBox key={urlSearch} urlSearch={urlSearch} onSearch={onSearch} />
       <Box
         component={NavLink}
-        to="/community/profile"
+        to={`${root}/profile`}
         aria-label="Profile"
         sx={{
           display: "inline-flex",
@@ -264,8 +266,17 @@ const NavigationBar = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
+  const root = sectionRoot(pathname);
+  const productsPath = `${root}/products`;
+  const navItems = NAV_ITEMS.filter(
+    (item) => !(root === "/seller" && item.communityOnly),
+  ).map(({ label, path }) => ({
+    label,
+    to: path ? `${root}/${path}` : root,
+  }));
+
   // The box mirrors the ?search= filter, which only exists on the Products page.
-  const onProducts = pathname.replace(/\/+$/, "") === PRODUCTS_PATH;
+  const onProducts = pathname.replace(/\/+$/, "") === productsPath;
   const urlSearch = onProducts ? (searchParams.get("search") ?? "") : "";
 
   const search = (value) => {
@@ -281,7 +292,7 @@ const NavigationBar = () => {
       });
     } else if (query) {
       navigate({
-        pathname: PRODUCTS_PATH,
+        pathname: productsPath,
         search: `?${new URLSearchParams({ search: query })}`,
       });
     }
@@ -289,7 +300,7 @@ const NavigationBar = () => {
 
   return (
     <>
-      <Header urlSearch={urlSearch} onSearch={search} />
+      <Header urlSearch={urlSearch} onSearch={search} root={root} />
       <Box
         component="nav"
         sx={{
@@ -306,8 +317,8 @@ const NavigationBar = () => {
         }}
       >
         <Box sx={{ display: "flex" }}>
-          {NAV_ITEMS.map(({ label, to }) => {
-            const active = isActive(pathname, to);
+          {navItems.map(({ label, to }) => {
+            const active = isActive(pathname, to, root);
             return (
               <Link
                 key={to}

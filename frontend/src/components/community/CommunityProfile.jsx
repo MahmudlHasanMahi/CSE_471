@@ -4,7 +4,7 @@ import { useCommunityStats, useInfiniteComPosts, useInfiniteMyComments } from ".
 import { useMyPosts } from "../../api/post.api";
 import { ProfilePostCard } from "./PostCard";
 import { Breadcrumbs, EmptyNote, LoadError, LoadMore, PageShell, UserAvatar } from "./parts";
-import { cardSx, flattenPages, plural, postPath, softButtonSx, timeAgo, tints } from "./helpers";
+import { cardSx, flattenPages, plural, postPath, softButtonSx, timeAgo, tints, useSectionRoot } from "./helpers";
 
 const TABS = {
   purchases: {label: "Purchases", noun: "purchase", summary: "made by you"},
@@ -19,6 +19,7 @@ const POST_SORTS = { recent: "Newest", top: "Most upvoted" };
 const COMMENT_SORTS = { newest: "Newest", oldest: "Oldest", best: "Most upvoted" };
 
 function MyComment({ comment }) {
+  const root = useSectionRoot();
   return (
     <Box component="article" sx={{ ...cardSx, position: "relative", display: "flex", flexDirection: "column", gap: "10px" }}>
       <Typography sx={{ fontSize: 11, color: "text.secondary" }}>
@@ -26,7 +27,7 @@ function MyComment({ comment }) {
       </Typography>
       <Link
         component={RouterLink}
-        to={postPath(comment.comPost.id)}
+        to={postPath(comment.comPost.id, root)}
         sx={{ fontSize: 15, fontWeight: 600, overflowWrap: "anywhere", "&::after": { content: '""', position: "absolute", inset: 0 } }}
       >
         {comment.comPost.title}
@@ -191,6 +192,7 @@ export default function CommunityProfile() {
   const requested = params.get("tab");
   const tab = Object.hasOwn(TABS, requested) ? requested : "purchases";
   const stats = useCommunityStats();
+  const root = useSectionRoot();
   const counts = { posts: stats.data?.postCount, comments: stats.data?.commentCount };
 
   return (
@@ -200,7 +202,7 @@ export default function CommunityProfile() {
         <Typography component="h1" sx={{ fontSize: 30, fontWeight: 600 }}>
           Your community profile
         </Typography>
-        <Button component={RouterLink} to="/community" sx={{ ...softButtonSx, bgcolor: "background.paper" }}>
+        <Button component={RouterLink} to={root} sx={{ ...softButtonSx, bgcolor: "background.paper" }}>
           ← Back to community
         </Button>
       </Box>
