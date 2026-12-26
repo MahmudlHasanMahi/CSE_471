@@ -1,12 +1,10 @@
 import Community from "../pages/community/Community";
 import MakePost from "../components/MakePost";
 import Products from "../components/Products";
-import Availability from "../pages/availability/Availability";
-import UnitPrices from "../pages/community/UnitPrices";
-import RoutePlanner from "../pages/community/RoutePlanner";
 import CommunityFeed from "../components/community/CommunityFeed";
 import PostDiscussion from "../components/community/PostDiscussion";
 import CommunityProfile from "../components/community/CommunityProfile";
+
 const communityRoutes = [
   {
     path: "/community",
@@ -20,9 +18,6 @@ const communityRoutes = [
       { path: "shops-bazaars", element: <MakePost /> },
       { path: "my-purchases", element: <MakePost /> },
       { path: "products", element: <Products /> },
-      { path: "availability", element: <Availability /> },
-      { path: "unit-prices", element: <UnitPrices /> },
-      { path: "route-planner", element: <RoutePlanner /> },
     ],
   },
 ];
