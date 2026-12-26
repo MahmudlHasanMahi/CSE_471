@@ -1,4 +1,9 @@
-import { BadRequestException, Dependencies, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Dependencies,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
 const SHOP_TYPES = ['physical', 'online'];
@@ -59,6 +64,92 @@ export class ShopService {
     return this.prisma.shop.findMany({ orderBy: { createdAt: 'desc' } });
   }
 
+  // Shops within `km` (straight line) of the user, nearest first
+  // With productId: only shops that list it, with stock and price range
+  async findNearby(lat, lng, km, productId) {
+    const latitude = coordinate(lat, 90, 'lat');
+    const longitude = coordinate(lng, 180, 'lng');
+    if (latitude === null || longitude === null) {
+      throw new BadRequestException('lat and lng are required');
+    }
+
+    const radius = Number(km);
+    if (!Number.isFinite(radius) || radius <= 0 || radius > 100) {
+      throw new BadRequestException('km must be a number above 0, up to 100');
+    }
+
+    if (productId !== undefined && !UUID_PATTERN.test(productId)) {
+      throw new BadRequestException('A valid product_id is required');
+    }
+
+    // Haversine formula; 6371 is the Earth's radius in km
+    const shops = await this.prisma.$queryRaw`
+      SELECT * FROM (
+        SELECT
+          id,
+          name,
+          location,
+          address,
+          latitude::float8 AS latitude,
+          longitude::float8 AS longitude,
+          shop_type AS "shopType",
+          is_verified AS "isVerified",
+          6371 * 2 * asin(least(1, sqrt(
+            power(sin(radians(latitude::float8 - ${latitude}::float8) / 2), 2) +
+            cos(radians(${latitude}::float8)) * cos(radians(latitude::float8)) *
+            power(sin(radians(longitude::float8 - ${longitude}::float8) / 2), 2)
+          ))) AS "distanceKm"
+        FROM shops
+        WHERE latitude IS NOT NULL
+          AND longitude IS NOT NULL
+          AND shop_type = 'physical'
+          AND status NOT IN ('closed', 'hidden')
+      ) AS nearby
+      WHERE "distanceKm" <= ${radius}::float8
+      ORDER BY "distanceKm"
+    `;
+
+    return productId ? this.addProductDetails(shops, productId) : shops;
+  }
+
+  async addProductDetails(shops, productId) {
+    const listings = await this.prisma.shopProductTemp.findMany({
+      where: { productId, shopId: { in: shops.map((shop) => shop.id) } },
+      include: { product: { select: { sourcePrice: true } } },
+    });
+    const byShop = new Map(listings.map((item) => [item.shopId, item]));
+
+    return Promise.all(
+      shops
+        .filter((shop) => byShop.has(shop.id))
+        .map(async (shop) => {
+          const { inStock, stockQty, product } = byShop.get(shop.id);
+
+          // The 10 latest purchase posts here that include this product
+          const posts = await this.prisma.post.findMany({
+            where: { shopId: shop.id, items: { some: { productId } } },
+            orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+            take: 10,
+            select: {
+              items: { where: { productId }, select: { price: true } },
+            },
+          });
+          const prices = posts.flatMap((post) =>
+            post.items.map((item) => Number(item.price)),
+          );
+          if (prices.length === 0) prices.push(Number(product.sourcePrice));
+
+          return {
+            ...shop,
+            inStock,
+            stockQty: stockQty === null ? null : Number(stockQty),
+            minPrice: Math.min(...prices),
+            maxPrice: Math.max(...prices),
+          };
+        }),
+    );
+  }
+
   async searchByName(name, { limit = 20, threshold = 0.3 } = {}) {
     const query = typeof name === 'string' ? name.trim() : '';
     if (!query) return [];
@@ -87,6 +178,89 @@ export class ShopService {
         s.name ASC
       LIMIT ${take}
     `;
+  }
+
+  // All products listed in one shop, including out-of-stock ones.
+  // With productId: only that product, or [] if the shop doesn't list it.
+  // Reads the temporary ShopProductTemp table: when the real table arrives,
+  // change the query here and keep the returned shape the same.
+  async findProducts(shopId, productId) {
+    if (!UUID_PATTERN.test(shopId)) {
+      throw new BadRequestException('A valid shop id is required');
+    }
+
+    if (productId !== undefined && !UUID_PATTERN.test(productId)) {
+      throw new BadRequestException('A valid product_id is required');
+    }
+
+    const shop = await this.prisma.shop.findUnique({
+      where: { id: shopId },
+      select: { id: true },
+    });
+    if (!shop) throw new NotFoundException(`Shop ${shopId} not found`);
+
+    const listings = await this.prisma.shopProductTemp.findMany({
+      where: { shopId, ...(productId !== undefined ? { productId } : {}) },
+      include: { product: { include: { category: true } } },
+      orderBy: { product: { name: 'asc' } },
+    });
+
+    const ranges = await this.findPriceRanges(shopId);
+
+    return listings.map(({ product, stockQty, inStock, updatedAt }) => {
+      // No purchases yet: both values are the source price
+      const sourcePrice = Number(product.sourcePrice);
+      const { min = sourcePrice, max = sourcePrice } =
+        ranges.get(product.id) ?? {};
+
+      return {
+        productId: product.id,
+        name: product.name,
+        brand: product.brand,
+        description: product.description,
+        imageUrl: product.imageUrl,
+        unit: product.unit,
+        category: product.category.name,
+        minPrice: min,
+        maxPrice: max,
+        stockQty,
+        inStock,
+        updatedAt,
+      };
+    });
+  }
+
+  // Map of productId -> { min, max } from the product's 10 latest posts here
+  async findPriceRanges(shopId) {
+    const posts = await this.prisma.post.findMany({
+      where: { shopId },
+      orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+      select: { items: { select: { productId: true, price: true } } },
+    });
+
+    const ranges = new Map();
+    for (const { items } of posts) {
+      const counted = new Set(); // products already counted for this post
+
+      for (const { productId, price } of items) {
+        const range = ranges.get(productId) ?? {
+          min: Infinity,
+          max: -Infinity,
+          count: 0,
+        };
+        if (!counted.has(productId)) {
+          if (range.count === 10) continue;
+          range.count += 1;
+          counted.add(productId);
+        }
+
+        range.min = Math.min(range.min, Number(price));
+        range.max = Math.max(range.max, Number(price));
+        ranges.set(productId, range);
+      }
+    }
+
+    return ranges;
   }
 
   create(user, body = {}) {

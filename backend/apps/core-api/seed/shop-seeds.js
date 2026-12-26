@@ -179,6 +179,71 @@ const SHOP_SEEDS = [
     origin: 'auto_registered',
     isVerified: false,
   },
+  // Within 1 km (~0.35 km)
+  {
+    name: 'Fresh Basket Mart',
+    shopType: 'physical',
+    location: 'West Shewrapara, Dhaka',
+    address: 'House 14, Road 3, West Shewrapara, Dhaka 1216',
+    latitude: 23.7907,
+    longitude: 90.3756,
+    openingHours: { sat: ['08:00', '22:00'], sun: ['08:00', '22:00'], mon: ['08:00', '22:00'] },
+    status: 'active',
+    origin: 'seller',
+    isVerified: true,
+  },
+  // Within 1 km (~0.62 km)
+  {
+    name: 'Green Leaf Pharmacy',
+    shopType: 'physical',
+    location: 'Agargaon, Dhaka',
+    address: 'Plot 22, Begum Rokeya Sarani, Agargaon, Dhaka 1207',
+    latitude: 23.7837,
+    longitude: 90.3772,
+    openingHours: { sat: ['07:00', '23:59'], sun: ['07:00', '23:59'] },
+    status: 'active',
+    origin: 'seller',
+    isVerified: true,
+  },
+  // Within 1 km (~0.85 km)
+  {
+    name: 'Daily Oven Bakery',
+    shopType: 'physical',
+    location: 'Pirerbag, Dhaka',
+    address: 'Holding 8/A, Middle Pirerbag, Dhaka 1216',
+    latitude: 23.7932,
+    longitude: 90.3673,
+    openingHours: { mon: ['07:30', '21:30'], tue: ['07:30', '21:30'] },
+    status: 'active',
+    origin: 'auto_registered',
+    isVerified: false,
+  },
+  // Within 2 km (~1.40 km)
+  {
+    name: 'Kazipara Tech & Gadgets',
+    shopType: 'physical',
+    location: 'Kazipara, Dhaka',
+    address: 'Shop 105, Kazipara Main Road, Dhaka 1216',
+    latitude: 23.7992,
+    longitude: 90.3803,
+    openingHours: { sat: ['10:00', '21:00'], wed: ['10:00', '21:00'] },
+    status: 'active',
+    origin: 'seller',
+    isVerified: true,
+  },
+  // Within 2 km (~1.74 km)
+  {
+    name: 'City Super Bazar',
+    shopType: 'physical',
+    location: 'Shyamoli, Dhaka',
+    address: 'Building 4, Ring Road, Shyamoli, Dhaka 1207',
+    latitude: 23.7762,
+    longitude: 90.3626,
+    openingHours: null,
+    status: 'active',
+    origin: 'scraper',
+    isVerified: false,
+  },
 ];
 
 module.exports = SHOP_SEEDS;
