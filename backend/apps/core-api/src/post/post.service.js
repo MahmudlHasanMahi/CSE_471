@@ -59,17 +59,37 @@ export class PostService {
     const total = this.sumItems(items);
     const shop = await this.shopService.resolveShop(user, dto.shop);
 
-    return this.prisma.post.create({
-      data: {
-        userId: user.sub,
-        shopId: shop.id,
-        date,
-        notes: this.parseNotes(dto.notes),
-        location: shop.location,
-        total,
-        items: { create: items },
-      },
-      include: { items: true, shop: true },
+    // new purchase post and shoplisting are done in one transaction
+    return this.prisma.$transaction(async (tx) => {
+      const post = await tx.post.create({
+        data: {
+          userId: user.sub,
+          shopId: shop.id,
+          date,
+          notes: this.parseNotes(dto.notes),
+          location: shop.location,
+          total,
+          items: { create: items },
+        },
+        include: { items: true, shop: true },
+      });
+
+      await this.addShopListings(tx, post);
+      return post;
+    });
+  }
+
+  addShopListings(tx, post) {
+    const productIds = new Set(
+      post.items.map((item) => item.productId).filter(Boolean),
+    );
+
+    return tx.shopProductTemp.createMany({
+      data: [...productIds].map((productId) => ({
+        shopId: post.shopId,
+        productId,
+      })),
+      skipDuplicates: true,
     });
   }
 
@@ -85,18 +105,23 @@ export class PostService {
       : null;
     const total = items ? this.sumItems(items) : undefined;
 
-    return this.prisma.post.update({
-      where: { id },
-      data: {
-        ...(dto.date !== undefined ? { date: this.parseDate(dto.date) } : {}),
-        ...(dto.notes !== undefined
-          ? { notes: this.parseNotes(dto.notes) }
-          : {}),
-        ...(shop ? { location: shop.location, shopId: shop.id } : {}),
-        ...(total !== undefined ? { total } : {}),
-        ...(items ? { items: { deleteMany: {}, create: items } } : {}),
-      },
-      include: { items: true, shop: true },
+    return this.prisma.$transaction(async (tx) => {
+      const post = await tx.post.update({
+        where: { id },
+        data: {
+          ...(dto.date !== undefined ? { date: this.parseDate(dto.date) } : {}),
+          ...(dto.notes !== undefined
+            ? { notes: this.parseNotes(dto.notes) }
+            : {}),
+          ...(shop ? { location: shop.location, shopId: shop.id } : {}),
+          ...(total !== undefined ? { total } : {}),
+          ...(items ? { items: { deleteMany: {}, create: items } } : {}),
+        },
+        include: { items: true, shop: true },
+      });
+
+      await this.addShopListings(tx, post);
+      return post;
     });
   }
 
