@@ -14,7 +14,7 @@ import { PostOwnerMenu, ShareButton } from "./PostActions";
 import VoteControl from "./VoteControl";
 import { JoinCard, RecentPosts, TrendingGlobal } from "./Sidebar";
 import { Breadcrumbs, EmptyNote, Flairs, LinkedChips, LoadError, LoadMore, PageShell, UserAvatar } from "./parts";
-import { cardSx, flattenPages, plural, timeAgo, tints } from "./helpers";
+import { cardSx, flattenPages, plural, timeAgo, tints, useSectionRoot } from "./helpers";
 
 const COMMENT_SORTS = { best: "Best", newest: "Newest", oldest: "Oldest" };
 
@@ -121,6 +121,7 @@ export default function PostDiscussion() {
   const { postId } = useParams();
   const navigate = useNavigate();
   const { key, hash } = useLocation();
+  const root = useSectionRoot();
   const post = useComPost(postId);
   const viewerId = useCommunityStats().data?.userId;
 
@@ -129,7 +130,7 @@ export default function PostDiscussion() {
   }, [postId, hash]);
 
   // Back keeps the feed's filters; a shared link has no history to go back to
-  const back = () => (key === "default" ? navigate("/community") : navigate(-1));
+  const back = () => (key === "default" ? navigate(root) : navigate(-1));
 
   return (
     <PageShell>
@@ -144,7 +145,7 @@ export default function PostDiscussion() {
           {post.data && (
             // keyed so drafts and the sort choice don't carry to another post
             <Box key={post.data.id} sx={{ display: "contents" }}>
-              <FullPost post={post.data} viewerId={viewerId} onDeleted={() => navigate("/community", { replace: true })} />
+              <FullPost post={post.data} viewerId={viewerId} onDeleted={() => navigate(root, { replace: true })} />
               <Discussion post={post.data} viewerId={viewerId} />
             </Box>
           )}

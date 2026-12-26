@@ -1,10 +1,11 @@
 import { Box, Button, Link, Skeleton, Typography } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 import { useComPosts, useCommunityStats } from "../../api/community.api";
-import { cardSx, plural, postPath, primaryButtonSx, timeAgo, tints } from "./helpers";
+import { cardSx, plural, postPath, primaryButtonSx, timeAgo, tints, useSectionRoot } from "./helpers";
 
 export function PointsCard() {
   const stats = useCommunityStats();
+  const root = useSectionRoot();
 
   return (
     <Box sx={{ ...cardSx, display: "flex", flexDirection: "column", gap: "16px" }}>
@@ -15,7 +16,7 @@ export function PointsCard() {
       <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
         See your contributions and activity in the community.
       </Typography>
-      <Button component={RouterLink} to="/community/profile?tab=posts" variant="contained" sx={{ ...primaryButtonSx, height: 40 }}>
+      <Button component={RouterLink} to={`${root}/profile?tab=posts`} variant="contained" sx={{ ...primaryButtonSx, height: 40 }}>
         View community profile →
       </Button>
     </Box>
@@ -23,6 +24,7 @@ export function PointsCard() {
 }
 
 export function JoinCard() {
+  const root = useSectionRoot();
   return (
     <Box sx={{ ...cardSx, bgcolor: tints.cream, display: "flex", flexDirection: "column", gap: "16px" }}>
       <Typography sx={{ fontSize: 20, fontWeight: 600, lineHeight: "30px" }}>
@@ -31,7 +33,7 @@ export function JoinCard() {
       <Typography sx={{ fontSize: 13, lineHeight: "20px", color: "text.secondary" }}>
         Found a better price? Know when fresh stock arrives? Help your neighbours shop smarter.
       </Typography>
-      <Link component={RouterLink} to="/community" sx={{ fontSize: 13, fontWeight: 600 }}>
+      <Link component={RouterLink} to={root} sx={{ fontSize: 13, fontWeight: 600 }}>
         Start a conversation →
       </Link>
     </Box>
@@ -40,6 +42,7 @@ export function JoinCard() {
 
 function PostList({ title, params, meta, emptyText }) {
   const query = useComPosts(params);
+  const root = useSectionRoot();
   const posts = query.data?.posts ?? [];
 
   return (
@@ -67,7 +70,7 @@ function PostList({ title, params, meta, emptyText }) {
         >
           <Link
             component={RouterLink}
-            to={postPath(post.id)}
+            to={postPath(post.id, root)}
             sx={{
               fontSize: 12,
               fontWeight: 600,

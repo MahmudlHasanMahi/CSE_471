@@ -3,13 +3,14 @@ import { ButtonBase, Dialog, DialogContent, DialogTitle } from "@mui/material";
 import { useDeleteComPost, useUpdateComPost } from "../../api/community.api";
 import OwnerMenu from "./OwnerMenu";
 import PostForm from "./PostForm";
-import { postPath } from "./helpers";
+import { postPath, useSectionRoot } from "./helpers";
 
 export function ShareButton({ postId }) {
   const [copied, setCopied] = useState(false);
+  const root = useSectionRoot();
 
   const share = async () => {
-    const url = `${window.location.origin}${postPath(postId)}`;
+    const url = `${window.location.origin}${postPath(postId, root)}`;
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
