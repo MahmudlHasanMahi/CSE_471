@@ -1,4 +1,4 @@
-import { Bind, Controller, Dependencies, Get, Query } from '@nestjs/common';
+import { Bind, Controller, Dependencies, Get, Param, Query } from '@nestjs/common';
 import { ProductService } from './product.service.js';
 
 @Controller('products')
@@ -17,5 +17,11 @@ export class PublicProductController {
   @Get('categories')
   listCategories() {
     return this.productService.listCategories();
+  }
+
+  @Get(':id')
+  @Bind(Param('id'))
+  findOne(id) {
+    return this.productService.findOne(id);
   }
 }

@@ -41,10 +41,10 @@ async function fetchShopProductsRequest(shopId, productId) {
   }
 }
 
-async function fetchNearbyShopsRequest({ lat, lng, km }) {
+async function fetchNearbyShopsRequest({ lat, lng, km, productId }) {
   try {
     const { data } = await coreApi.get("/shops/nearby", {
-      params: { lat, lng, km },
+      params: { lat, lng, km, product_id: productId },
     });
     return data;
   } catch (err) {
@@ -94,10 +94,10 @@ export function useShopProducts(shopId, productId, options = {}) {
 }
 
 // Waits until the user's location and distance are all known
-export function useNearbyShops({ lat, lng, km } = {}, options = {}) {
+export function useNearbyShops({ lat, lng, km, productId } = {}, options = {}) {
   return useQuery({
-    queryKey: ["shops", "nearby", lat, lng, km],
-    queryFn: () => fetchNearbyShopsRequest({ lat, lng, km }),
+    queryKey: ["shops", "nearby", lat, lng, km, productId ?? null],
+    queryFn: () => fetchNearbyShopsRequest({ lat, lng, km, productId }),
     ...options,
     enabled: lat != null && lng != null && km > 0 && (options.enabled ?? true),
   });

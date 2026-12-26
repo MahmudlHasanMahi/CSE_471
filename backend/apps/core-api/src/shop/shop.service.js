@@ -65,7 +65,8 @@ export class ShopService {
   }
 
   // Shops within `km` (straight line) of the user, nearest first
-  async findNearby(lat, lng, km) {
+  // With productId: only shops that list it, with stock and price range
+  async findNearby(lat, lng, km, productId) {
     const latitude = coordinate(lat, 90, 'lat');
     const longitude = coordinate(lng, 180, 'lng');
     if (latitude === null || longitude === null) {
@@ -77,8 +78,12 @@ export class ShopService {
       throw new BadRequestException('km must be a number above 0, up to 100');
     }
 
+    if (productId !== undefined && !UUID_PATTERN.test(productId)) {
+      throw new BadRequestException('A valid product_id is required');
+    }
+
     // Haversine formula; 6371 is the Earth's radius in km
-    return this.prisma.$queryRaw`
+    const shops = await this.prisma.$queryRaw`
       SELECT * FROM (
         SELECT
           id,
@@ -103,6 +108,46 @@ export class ShopService {
       WHERE "distanceKm" <= ${radius}::float8
       ORDER BY "distanceKm"
     `;
+
+    return productId ? this.addProductDetails(shops, productId) : shops;
+  }
+
+  async addProductDetails(shops, productId) {
+    const listings = await this.prisma.shopProductTemp.findMany({
+      where: { productId, shopId: { in: shops.map((shop) => shop.id) } },
+      include: { product: { select: { sourcePrice: true } } },
+    });
+    const byShop = new Map(listings.map((item) => [item.shopId, item]));
+
+    return Promise.all(
+      shops
+        .filter((shop) => byShop.has(shop.id))
+        .map(async (shop) => {
+          const { inStock, stockQty, product } = byShop.get(shop.id);
+
+          // The 10 latest purchase posts here that include this product
+          const posts = await this.prisma.post.findMany({
+            where: { shopId: shop.id, items: { some: { productId } } },
+            orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+            take: 10,
+            select: {
+              items: { where: { productId }, select: { price: true } },
+            },
+          });
+          const prices = posts.flatMap((post) =>
+            post.items.map((item) => Number(item.price)),
+          );
+          if (prices.length === 0) prices.push(Number(product.sourcePrice));
+
+          return {
+            ...shop,
+            inStock,
+            stockQty: stockQty === null ? null : Number(stockQty),
+            minPrice: Math.min(...prices),
+            maxPrice: Math.max(...prices),
+          };
+        }),
+    );
   }
 
   async searchByName(name, { limit = 20, threshold = 0.3 } = {}) {

@@ -1,4 +1,5 @@
-import { Box, Button, Typography } from "@mui/material";
+import { Box, Button, Link, Typography } from "@mui/material";
+import { Link as RouterLink } from "react-router-dom";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
 import { colors } from "../../../theme";
@@ -58,7 +59,9 @@ export default function ProductCard({ product }) {
                 overflow: "hidden",
               }}
             >
-              {name}
+              <Link component={RouterLink} to={`/community/products/${product.id}`}>
+                {name}
+              </Link>
             </Typography>
             <Typography
               sx={{ mt: "6px", fontSize: 11, lineHeight: "15px", color: "text.secondary" }}
