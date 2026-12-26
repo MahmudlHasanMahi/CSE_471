@@ -16,6 +16,9 @@ export const MAX_LIMIT = 100;
 export const MAX_SEARCH_LENGTH = 100;
 // Prisma's skip is a 32-bit int, so a huge offset would throw a 500.
 export const MAX_OFFSET = 1_000_000;
+export const TRENDING_WINDOW_DAYS = 7;
+export const POST_SORTS = ['recent', 'trending', 'top'];
+export const COMMENT_SORTS = ['oldest', 'newest', 'best'];
 
 export function requireUuid(value, field) {
   const id = typeof value === 'string' ? value.trim() : '';
@@ -115,6 +118,17 @@ export function normalizeVoteType(value) {
     throw new BadRequestException("type must be 'UP' or 'DOWN'");
   }
   return normalized;
+}
+
+// Query-string option with a fixed set of values.
+export function parseChoice(value, field, allowed, fallback) {
+  if (value === undefined || value === null || value === '') return fallback;
+  if (!allowed.includes(value)) {
+    throw new BadRequestException(
+      `${field} must be one of: ${allowed.join(', ')}`,
+    );
+  }
+  return value;
 }
 
 export function escapeLike(value) {

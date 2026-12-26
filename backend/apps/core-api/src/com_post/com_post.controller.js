@@ -47,7 +47,8 @@ export class ComPostController {
   @Get()
   @Bind(Req(), Query())
   async list(req, query) {
-    const { limit, offset, productId, shopId, tag, q } = query ?? {};
+    const { limit, offset, productId, shopId, tag, q, sort, authorId, voted } =
+      query ?? {};
     return this.comPostService.listComPosts({
       limit,
       offset,
@@ -55,8 +56,32 @@ export class ComPostController {
       shopId,
       tag,
       q,
+      sort,
+      authorId,
+      voted,
       userId: req.user?.sub,
     });
+  }
+
+  // ---- The signed-in user (declared before the :postId routes) ----
+
+  @Get('me/stats')
+  @Bind(Req())
+  async myStats(req) {
+    const userId = req.user?.sub;
+    if (!userId) throw new UnauthorizedException();
+
+    return this.comPostService.getStats(userId);
+  }
+
+  @Get('me/comments')
+  @Bind(Req(), Query())
+  async myComments(req, query) {
+    const userId = req.user?.sub;
+    if (!userId) throw new UnauthorizedException();
+
+    const { limit, offset, sort } = query ?? {};
+    return this.commentService.listMyComments(userId, { limit, offset, sort });
   }
 
   // ---- Comments (declared before :postId wildcard routes) ----
@@ -79,11 +104,12 @@ export class ComPostController {
   @Get(':postId/comments')
   @Bind(Req(), Param('postId'), Query())
   async listComments(req, postId, query) {
-    const { limit, offset, parentId } = query ?? {};
+    const { limit, offset, parentId, sort } = query ?? {};
     return this.commentService.listComments(postId, {
       limit,
       offset,
       parentId,
+      sort,
       userId: req.user?.sub,
     });
   }

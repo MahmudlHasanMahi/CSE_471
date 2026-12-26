@@ -16,11 +16,14 @@ import {
   MAX_SEARCH_LENGTH,
   MAX_SHOPS,
   MAX_TITLE_LENGTH,
+  POST_SORTS,
+  TRENDING_WINDOW_DAYS,
   escapeLike,
   normalizeTags,
   normalizeUuidArray,
   normalizeVoteType,
   optionalUuid,
+  parseChoice,
   parseInteger,
   requireUuid,
 } from './com_post.validation.js';
@@ -113,7 +116,20 @@ export class ComPostService {
     return formatComPost(post);
   }
 
-  async listComPosts({ limit, offset, productId, shopId, tag, q, userId } = {}) {
+  // sort: recent (default) | trending (most upvoted of the last week) | top
+  // authorId: only that user's posts. voted: UP | DOWN, posts the viewer voted on.
+  async listComPosts({
+    limit,
+    offset,
+    productId,
+    shopId,
+    tag,
+    q,
+    sort,
+    authorId,
+    voted,
+    userId,
+  } = {}) {
     const take = parseInteger(limit, 'limit', {
       fallback: DEFAULT_LIMIT,
       min: 1,
@@ -128,10 +144,19 @@ export class ComPostService {
     const productFilter = optionalUuid(productId, 'productId');
     const shopFilter = optionalUuid(shopId, 'shopId');
     const viewerId = optionalUuid(userId, 'userId');
+    const authorFilter = optionalUuid(authorId, 'authorId');
+    const votedFilter = voted ? normalizeVoteType(voted) : null;
+    const sortBy = parseChoice(sort, 'sort', POST_SORTS, 'recent');
     const tagFilter = typeof tag === 'string' && tag.trim() ? tag.trim() : null;
     const searchQuery = typeof q === 'string' ? q.trim() : '';
 
     if (searchQuery) {
+      // Search ranks by relevance, so `sort` does not apply.
+      if (authorFilter || votedFilter) {
+        throw new BadRequestException(
+          'q cannot be combined with authorId or voted',
+        );
+      }
       if (searchQuery.length > MAX_SEARCH_LENGTH) {
         throw new BadRequestException(
           `q must be at most ${MAX_SEARCH_LENGTH} characters`,
@@ -152,11 +177,24 @@ export class ComPostService {
     if (productFilter) where.products = { some: { id: productFilter } };
     if (shopFilter) where.shops = { some: { id: shopFilter } };
     if (tagFilter) where.tags = { has: tagFilter };
+    if (authorFilter) where.userId = authorFilter;
+    if (votedFilter) {
+      // Without a signed-in viewer there is nothing they could have voted on.
+      if (!viewerId) return { posts: [], total: 0, limit: take, offset: skip };
+      where.votes = { some: { userId: viewerId, type: votedFilter } };
+    }
+    if (sortBy === 'trending') {
+      const windowMs = TRENDING_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+      where.createdAt = { gte: new Date(Date.now() - windowMs) };
+    }
+
+    const orderBy = [{ createdAt: 'desc' }, { id: 'desc' }];
+    if (sortBy !== 'recent') orderBy.unshift({ upvotes: 'desc' });
 
     const [posts, total] = await this.prisma.$transaction([
       this.prisma.comPost.findMany({
         where,
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        orderBy,
         take,
         skip,
         include: buildComPostInclude(viewerId),
@@ -283,6 +321,42 @@ export class ComPostService {
     if (!post) throw new NotFoundException('Community post not found');
 
     return formatComPost(post);
+  }
+
+  // Totals for the community profile. Points are upvotes minus downvotes over
+  // all of the user's posts and (not deleted) comments.
+  async getStats(userId) {
+    const validUserId = requireUuid(userId, 'userId');
+    const commentWhere = { userId: validUserId, deletedAt: null };
+
+    const [profile, posts, comments] = await this.prisma.$transaction([
+      this.prisma.profile.findUnique({
+        where: { id: validUserId },
+        select: { name: true, avatarUrl: true, createdAt: true },
+      }),
+      this.prisma.comPost.aggregate({
+        where: { userId: validUserId },
+        _count: { _all: true },
+        _sum: { upvotes: true, downvotes: true },
+      }),
+      this.prisma.comment.aggregate({
+        where: commentWhere,
+        _count: { _all: true },
+        _sum: { upvotes: true, downvotes: true },
+      }),
+    ]);
+
+    const score = ({ _sum }) => (_sum.upvotes ?? 0) - (_sum.downvotes ?? 0);
+
+    return {
+      userId: validUserId,
+      name: profile?.name ?? null,
+      avatarUrl: profile?.avatarUrl ?? null,
+      memberSince: profile?.createdAt ?? null,
+      points: score(posts) + score(comments),
+      postCount: posts._count._all,
+      commentCount: comments._count._all,
+    };
   }
 
   async updateComPost(

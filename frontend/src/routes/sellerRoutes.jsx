@@ -1,6 +1,6 @@
 import Seller from "../pages/Seller/Seller";
 import MakePost from "../components/MakePost";
-import CommunityFeed from "../components/CommunityFeed";
+import CommunityFeed from "../components/community/CommunityFeed";
 import Products from "../components/Products";
 const sellerRoutes = [
   {

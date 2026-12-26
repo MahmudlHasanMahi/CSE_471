@@ -2,6 +2,7 @@ import coreApi from "./api";
 import { errorMessage } from "../utils";
 import {
   useQuery,
+  useInfiniteQuery,
   useMutation,
   useQueryClient,
   keepPreviousData,
@@ -25,13 +26,37 @@ export const communityKeys = {
   commentsAll: () => ["com-post-comments"],
   postComments: (postId) => ["com-post-comments", postId],
   commentList: (postId, params) => ["com-post-comments", postId, params ?? {}],
+  // "Load more" lists sit under the same prefixes, so invalidation covers them
+  infiniteList: (params) => ["com-posts", "list", "infinite", params ?? {}],
+  infiniteComments: (postId, params) => [
+    "com-post-comments",
+    postId,
+    "infinite",
+    params ?? {},
+  ],
+  myComments: () => ["com-post-comments", "mine"],
+  stats: () => ["com-stats"],
 };
+
+// Applies `change` to every item of a cached list, whether it is a single page
+// ({ posts: [...] }) or a "load more" query ({ pages: [...] }).
+function mapCached(old, field, change) {
+  if (old?.pages) {
+    return { ...old, pages: old.pages.map((p) => mapCached(p, field, change)) };
+  }
+  if (!old?.[field]) return old;
+  return { ...old, [field]: old[field].map(change) };
+}
+
+function nextOffset({ offset, limit, total }) {
+  return offset + limit < total ? offset + limit : undefined;
+}
 
 // ============================================================================
 // Raw API functions
 // ============================================================================
 
-// GET /com-posts?limit=&offset=&productId=&shopId=&tag=
+// GET /com-posts?limit=&offset=&productId=&shopId=&tag=&q=&sort=&authorId=&voted=
 export function listComPosts(params) {
   return request(
     () => coreApi.get("/com-posts", { params }),
@@ -79,7 +104,7 @@ export function voteComPost({ postId, type }) {
   );
 }
 
-// GET /com-posts/:postId/comments?limit=&offset=&parentId=
+// GET /com-posts/:postId/comments?limit=&offset=&parentId=&sort=
 export function listComments(postId, params) {
   return request(
     () => coreApi.get(`/com-posts/${postId}/comments`, { params }),
@@ -119,6 +144,22 @@ export function voteComment({ commentId, type }) {
   );
 }
 
+// GET /com-posts/me/stats
+export function getMyStats() {
+  return request(
+    () => coreApi.get("/com-posts/me/stats"),
+    "Unable to load your community profile.",
+  );
+}
+
+// GET /com-posts/me/comments?limit=&offset=&sort=
+export function listMyComments(params) {
+  return request(
+    () => coreApi.get("/com-posts/me/comments", { params }),
+    "Unable to load your comments.",
+  );
+}
+
 // ============================================================================
 // Community Post Hooks
 // ============================================================================
@@ -130,6 +171,27 @@ export function useComPosts(params, { enabled = true } = {}) {
     queryFn: () => listComPosts(params),
     enabled,
     placeholderData: keepPreviousData,
+  });
+}
+
+// Feed with "load more": data.pages[] of { posts, total, limit, offset }
+export function useInfiniteComPosts(params, { enabled = true } = {}) {
+  return useInfiniteQuery({
+    queryKey: communityKeys.infiniteList(params),
+    queryFn: ({ pageParam }) => listComPosts({ ...params, offset: pageParam }),
+    initialPageParam: 0,
+    getNextPageParam: nextOffset,
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+// The signed-in user: { userId, name, avatarUrl, memberSince, points,
+// postCount, commentCount }
+export function useCommunityStats() {
+  return useQuery({
+    queryKey: communityKeys.stats(),
+    queryFn: getMyStats,
   });
 }
 
@@ -150,6 +212,7 @@ export function useCreateComPost() {
     onSuccess: (created) => {
       queryClient.setQueryData(communityKeys.detail(created.id), created);
       queryClient.invalidateQueries({ queryKey: communityKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: communityKeys.stats() });
     },
   });
 }
@@ -163,13 +226,8 @@ export function useUpdateComPost() {
       queryClient.setQueryData(communityKeys.detail(updated.id), updated);
       queryClient.setQueriesData(
         { queryKey: communityKeys.lists() },
-        (old) => {
-          if (!old?.posts) return old;
-          return {
-            ...old,
-            posts: old.posts.map((p) => (p.id === updated.id ? updated : p)),
-          };
-        },
+        (old) =>
+          mapCached(old, "posts", (p) => (p.id === updated.id ? updated : p)),
       );
     },
   });
@@ -186,6 +244,8 @@ export function useDeleteComPost() {
         queryKey: communityKeys.postComments(postId),
       });
       queryClient.invalidateQueries({ queryKey: communityKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: communityKeys.myComments() });
+      queryClient.invalidateQueries({ queryKey: communityKeys.stats() });
     },
   });
 }
@@ -208,16 +268,13 @@ export function useVoteComPost() {
 
       queryClient.setQueriesData(
         { queryKey: communityKeys.lists() },
-        (old) => {
-          if (!old?.posts) return old;
-          return {
-            ...old,
-            posts: old.posts.map((p) =>
-              p.id === result.id ? { ...p, ...patch } : p,
-            ),
-          };
-        },
+        (old) =>
+          mapCached(old, "posts", (p) =>
+            p.id === result.id ? { ...p, ...patch } : p,
+          ),
       );
+      // voting on your own post changes your points
+      queryClient.invalidateQueries({ queryKey: communityKeys.stats() });
     },
   });
 }
@@ -237,6 +294,33 @@ export function useComments(postId, params, { enabled = true } = {}) {
   });
 }
 
+// Same as useComments, with "load more": data.pages[] of { comments, total, ... }
+export function useInfiniteComments(postId, params) {
+  return useInfiniteQuery({
+    queryKey: communityKeys.infiniteComments(postId, params),
+    queryFn: ({ pageParam }) =>
+      listComments(postId, { ...params, offset: pageParam }),
+    initialPageParam: 0,
+    getNextPageParam: nextOffset,
+    enabled: Boolean(postId),
+    placeholderData: (previous, previousQuery) =>
+      // keep the old list while re-sorting, but never show another post's
+      previousQuery?.queryKey[1] === postId ? previous : undefined,
+  });
+}
+
+export function useInfiniteMyComments(params, { enabled = true } = {}) {
+  return useInfiniteQuery({
+    queryKey: [...communityKeys.myComments(), params ?? {}],
+    queryFn: ({ pageParam }) =>
+      listMyComments({ ...params, offset: pageParam }),
+    initialPageParam: 0,
+    getNextPageParam: nextOffset,
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
 export function useCreateComment() {
   const queryClient = useQueryClient();
 
@@ -250,6 +334,8 @@ export function useCreateComment() {
         queryKey: communityKeys.detail(postId),
       });
       queryClient.invalidateQueries({ queryKey: communityKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: communityKeys.myComments() });
+      queryClient.invalidateQueries({ queryKey: communityKeys.stats() });
     },
   });
 }
@@ -260,17 +346,13 @@ export function useUpdateComment() {
   return useMutation({
     mutationFn: updateComment,
     onSuccess: (updated) => {
+      // merge, so fields only some lists carry (such as comPost) survive
       queryClient.setQueriesData(
-        { queryKey: communityKeys.postComments(updated.comPostId) },
-        (old) => {
-          if (!old?.comments) return old;
-          return {
-            ...old,
-            comments: old.comments.map((c) =>
-              c.id === updated.id ? updated : c,
-            ),
-          };
-        },
+        { queryKey: communityKeys.commentsAll() },
+        (old) =>
+          mapCached(old, "comments", (c) =>
+            c.id === updated.id ? { ...c, ...updated } : c,
+          ),
       );
     },
   });
@@ -297,6 +379,8 @@ export function useDeleteComment() {
         });
       }
       queryClient.invalidateQueries({ queryKey: communityKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: communityKeys.myComments() });
+      queryClient.invalidateQueries({ queryKey: communityKeys.stats() });
     },
   });
 }
@@ -315,16 +399,12 @@ export function useVoteComment() {
 
       queryClient.setQueriesData(
         { queryKey: communityKeys.commentsAll() },
-        (old) => {
-          if (!old?.comments) return old;
-          return {
-            ...old,
-            comments: old.comments.map((c) =>
-              c.id === result.id ? { ...c, ...patch } : c,
-            ),
-          };
-        },
+        (old) =>
+          mapCached(old, "comments", (c) =>
+            c.id === result.id ? { ...c, ...patch } : c,
+          ),
       );
+      queryClient.invalidateQueries({ queryKey: communityKeys.stats() });
     },
   });
 }

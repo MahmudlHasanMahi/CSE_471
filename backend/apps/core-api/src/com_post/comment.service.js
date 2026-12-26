@@ -9,12 +9,14 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ComPostService } from './com_post.service.js';
 import {
+  COMMENT_SORTS,
   DEFAULT_LIMIT,
   MAX_CONTENT_LENGTH,
   MAX_LIMIT,
   MAX_OFFSET,
   normalizeVoteType,
   optionalUuid,
+  parseChoice,
   parseInteger,
   requireUuid,
 } from './com_post.validation.js';
@@ -32,6 +34,18 @@ const COMMENT_INCLUDE = {
       replies: { where: VISIBLE_COMMENT_WHERE },
     },
   },
+};
+
+// "best" puts the most upvoted first, with fewer downvotes breaking ties.
+const COMMENT_ORDER = {
+  oldest: [{ createdAt: 'asc' }, { id: 'asc' }],
+  newest: [{ createdAt: 'desc' }, { id: 'desc' }],
+  best: [
+    { upvotes: 'desc' },
+    { downvotes: 'asc' },
+    { createdAt: 'asc' },
+    { id: 'asc' },
+  ],
 };
 
 function buildCommentInclude(userId) {
@@ -138,7 +152,10 @@ export class CommentService {
     return formatComment(comment);
   }
 
-  async listComments(comPostId, { limit, offset, parentId, userId } = {}) {
+  async listComments(
+    comPostId,
+    { limit, offset, parentId, sort, userId } = {},
+  ) {
     const validPostId = requireUuid(comPostId, 'comPostId');
     const take = parseInteger(limit, 'limit', {
       fallback: DEFAULT_LIMIT,
@@ -152,6 +169,7 @@ export class CommentService {
     });
     const parentFilter = optionalUuid(parentId, 'parentId');
     const viewerId = optionalUuid(userId, 'userId');
+    const sortBy = parseChoice(sort, 'sort', COMMENT_SORTS, 'oldest');
 
     const postExists = await this.prisma.comPost.findUnique({
       where: { id: validPostId },
@@ -168,10 +186,48 @@ export class CommentService {
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.comment.findMany({
         where,
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        orderBy: COMMENT_ORDER[sortBy],
         take,
         skip,
         include: buildCommentInclude(viewerId),
+      }),
+      this.prisma.comment.count({ where }),
+    ]);
+
+    return {
+      comments: rows.map(formatComment),
+      total,
+      limit: take,
+      offset: skip,
+    };
+  }
+
+  // The signed-in user's own comments, each with the post it belongs to.
+  async listMyComments(userId, { limit, offset, sort } = {}) {
+    const validUserId = requireUuid(userId, 'userId');
+    const take = parseInteger(limit, 'limit', {
+      fallback: DEFAULT_LIMIT,
+      min: 1,
+      max: MAX_LIMIT,
+    });
+    const skip = parseInteger(offset, 'offset', {
+      fallback: 0,
+      min: 0,
+      max: MAX_OFFSET,
+    });
+    const sortBy = parseChoice(sort, 'sort', COMMENT_SORTS, 'newest');
+    const where = { userId: validUserId, deletedAt: null };
+
+    const [rows, total] = await this.prisma.$transaction([
+      this.prisma.comment.findMany({
+        where,
+        orderBy: COMMENT_ORDER[sortBy],
+        take,
+        skip,
+        include: {
+          ...buildCommentInclude(validUserId),
+          comPost: { select: { id: true, title: true } },
+        },
       }),
       this.prisma.comment.count({ where }),
     ]);
