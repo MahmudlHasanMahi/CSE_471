@@ -62,6 +62,35 @@ async function seedTestUsers(prisma, corePrisma, roleByName) {
       update: { name: seed.name },
       create: { id: user.id, name: seed.name },
     });
+
+    for (const shop of seed.shops ?? []) {
+      const shopData = {
+        ownerId: user.id,
+        createdById: user.id,
+        name: shop.name,
+        phone: shop.phone ?? null,
+        category: shop.category ?? null,
+        address: shop.address ?? null,
+        location: shop.location ?? shop.address,
+        shopType: shop.shopType ?? 'physical',
+        status: shop.status ?? 'active',
+        origin: shop.origin ?? 'seller',
+        isVerified: shop.isVerified ?? false,
+      };
+
+      const existingShop = await corePrisma.shop.findFirst({
+        where: { name: shop.name, ownerId: user.id },
+      });
+
+      if (existingShop) {
+        await corePrisma.shop.update({
+          where: { id: existingShop.id },
+          data: shopData,
+        });
+      } else {
+        await corePrisma.shop.create({ data: shopData });
+      }
+    }
   }
 
   return TEST_USER_SEEDS.length;

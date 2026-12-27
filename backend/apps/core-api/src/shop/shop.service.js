@@ -1,6 +1,8 @@
 import {
   BadRequestException,
+  ConflictException,
   Dependencies,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -9,9 +11,84 @@ import { PrismaService } from '../prisma/prisma.service';
 const SHOP_TYPES = ['physical', 'online'];
 const STATUSES = ['active', 'closed', 'pending', 'hidden'];
 const ORIGINS = ['seller', 'auto_registered', 'scraper'];
+const MAX_PRICE = 99999999.99;
+const MAX_STOCK = 2147483647;
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const SHOP_PRODUCT_INCLUDE = {
+  product: {
+    select: {
+      id: true,
+      name: true,
+      unit: true,
+      imageUrl: true,
+      sourcePrice: true,
+      category: { select: { id: true, name: true } },
+    },
+  },
+};
+
+// Seller inventory view over the ShopProduct table.
+function serializeShopProduct(row) {
+  const stockQuantity = row.stockQty == null ? null : Number(row.stockQty);
+  const sourcePrice = Number(row.product.sourcePrice);
+
+  return {
+    id: row.id,
+    shopId: row.shopId,
+    productId: row.productId,
+    price: row.price == null ? sourcePrice : Number(row.price),
+    availability: !row.inStock
+      ? 'out_of_stock'
+      : stockQuantity == null
+        ? 'unknown'
+        : 'in_stock',
+    stockQuantity,
+    inStock: row.inStock,
+    stockQty: stockQuantity,
+    lastUpdatedAt: row.updatedAt,
+    product: {
+      id: row.product.id,
+      name: row.product.name,
+      unit: row.product.unit,
+      imageUrl: row.product.imageUrl,
+      sourcePrice,
+      category: row.product.category?.name ?? 'Uncategorized',
+    },
+  };
+}
+
+function positivePrice(value, label) {
+  const number =
+    typeof value === 'string' ? Number(value.trim() || NaN) : value;
+  if (
+    typeof number !== 'number' ||
+    !Number.isFinite(number) ||
+    number <= 0 ||
+    number > MAX_PRICE
+  ) {
+    throw new BadRequestException(`${label} must be a positive number`);
+  }
+  return Math.round(number * 100) / 100;
+}
+
+function stockQuantity(value, label) {
+  const number =
+    typeof value === 'string' ? Number(value.trim() || NaN) : value;
+  if (
+    typeof number !== 'number' ||
+    !Number.isInteger(number) ||
+    number < 0 ||
+    number > MAX_STOCK
+  ) {
+    throw new BadRequestException(
+      `${label} must be a whole number of 0 or more`,
+    );
+  }
+  return number;
+}
 
 function text(value, label, maxLength, required = false) {
   if (value != null && typeof value !== 'string') {
@@ -62,6 +139,17 @@ export class ShopService {
 
   findAll() {
     return this.prisma.shop.findMany({ orderBy: { createdAt: 'desc' } });
+  }
+
+  findMine(user) {
+    if (!user?.sub) {
+      throw new BadRequestException('A signed-in user is required');
+    }
+
+    return this.prisma.shop.findMany({
+      where: { ownerId: user.sub },
+      orderBy: { createdAt: 'desc' },
+    });
   }
 
   // Shops within `km` (straight line) of the user, nearest first
@@ -180,6 +268,240 @@ export class ShopService {
     `;
   }
 
+  // Seller inventory: all listings for a shop owned by the signed-in user.
+  async findSellerProducts(user, shopId) {
+    if (!user?.sub) {
+      throw new BadRequestException('A signed-in user is required');
+    }
+
+    if (!UUID_PATTERN.test(String(shopId ?? ''))) {
+      throw new BadRequestException('A valid shop id is required');
+    }
+
+    const shop = await this.prisma.shop.findUnique({
+      where: { id: shopId },
+      select: { id: true, ownerId: true },
+    });
+
+    if (!shop) {
+      throw new NotFoundException('Shop not found');
+    }
+
+    if (shop.ownerId !== user.sub) {
+      throw new ForbiddenException('You can only manage your own shops');
+    }
+
+    const rows = await this.prisma.shopProduct.findMany({
+      where: { shopId },
+      include: SHOP_PRODUCT_INCLUDE,
+    });
+
+    return rows
+      .map(serializeShopProduct)
+      .sort((a, b) => a.product.name.localeCompare(b.product.name));
+  }
+
+  async addProduct(user, shopId, body = {}) {
+    if (!user?.sub) {
+      throw new BadRequestException('A signed-in user is required');
+    }
+
+    if (!UUID_PATTERN.test(String(shopId ?? ''))) {
+      throw new BadRequestException('A valid shop id is required');
+    }
+
+    const shop = await this.prisma.shop.findUnique({
+      where: { id: shopId },
+      select: { id: true, ownerId: true },
+    });
+
+    if (!shop) {
+      throw new NotFoundException('Shop not found');
+    }
+
+    if (shop.ownerId !== user.sub) {
+      throw new ForbiddenException('You can only manage your own shops');
+    }
+
+    const price = positivePrice(body.price, 'Price');
+    const stock = stockQuantity(
+      body.stockQuantity ?? body.stock,
+      'Stock quantity',
+    );
+    const requestedProductId = text(body.productId, 'productId', 64);
+
+    try {
+      const listing = await this.prisma.$transaction(async (tx) => {
+        let product;
+
+        if (requestedProductId) {
+          if (!UUID_PATTERN.test(requestedProductId)) {
+            throw new BadRequestException('A valid product id is required');
+          }
+
+          product = await tx.product.findUnique({
+            where: { id: requestedProductId },
+          });
+          if (!product) {
+            throw new NotFoundException('Product not found');
+          }
+        } else {
+          const name = text(body.name, 'Product name', 200, true);
+          const unitName = text(
+            body.unit ?? body.sizeUnit ?? body.size,
+            'Unit',
+            40,
+            true,
+          );
+          const unitAmount = body.unitValue ?? body.sizeValue;
+          let unit = unitName;
+          if (unitAmount != null && String(unitAmount).trim() !== '') {
+            const amount = Number(String(unitAmount).trim());
+            if (!Number.isFinite(amount) || amount <= 0) {
+              throw new BadRequestException(
+                'Unit value must be a positive number',
+              );
+            }
+            unit = `${String(unitAmount).trim()} ${unitName}`;
+          }
+          const categoryRef = text(
+            body.categoryId ?? body.category,
+            'Category',
+            80,
+            true,
+          );
+
+          const category = UUID_PATTERN.test(categoryRef)
+            ? await tx.category.findUnique({ where: { id: categoryRef } })
+            : await tx.category.findFirst({
+                where: { name: { equals: categoryRef, mode: 'insensitive' } },
+              });
+          if (!category) {
+            throw new BadRequestException('Category not found');
+          }
+
+          product = await tx.product.findFirst({
+            where: { name: { equals: name, mode: 'insensitive' } },
+          });
+
+          if (!product) {
+            const tags = [
+              ...new Set(
+                name
+                  .toLowerCase()
+                  .split(/[^a-z0-9]+/)
+                  .filter(Boolean),
+              ),
+            ];
+            product = await tx.product.create({
+              data: {
+                categoryId: category.id,
+                name,
+                unit,
+                tags,
+                source: 'seller',
+                sourcePrice: price,
+              },
+            });
+          }
+        }
+
+        const existing = await tx.shopProduct.findUnique({
+          where: {
+            shopId_productId: { shopId, productId: product.id },
+          },
+          select: { id: true },
+        });
+        if (existing) {
+          throw new ConflictException(
+            'This product is already listed in this shop',
+          );
+        }
+
+        return tx.shopProduct.create({
+          data: {
+            shopId,
+            productId: product.id,
+            price,
+            inStock: stock > 0,
+            stockQty: stock,
+          },
+          include: SHOP_PRODUCT_INCLUDE,
+        });
+      });
+
+      return serializeShopProduct(listing);
+    } catch (error) {
+      if (error?.code === 'P2002') {
+        throw new ConflictException(
+          'This product is already listed in this shop',
+        );
+      }
+      throw error;
+    }
+  }
+
+  async updateProduct(user, shopId, listingId, body = {}) {
+    if (!user?.sub) {
+      throw new BadRequestException('A signed-in user is required');
+    }
+
+    if (!UUID_PATTERN.test(String(shopId ?? ''))) {
+      throw new BadRequestException('A valid shop id is required');
+    }
+
+    if (!UUID_PATTERN.test(String(listingId ?? ''))) {
+      throw new BadRequestException('A valid shop product id is required');
+    }
+
+    const shop = await this.prisma.shop.findUnique({
+      where: { id: shopId },
+      select: { id: true, ownerId: true },
+    });
+
+    if (!shop) {
+      throw new NotFoundException('Shop not found');
+    }
+
+    if (shop.ownerId !== user.sub) {
+      throw new ForbiddenException('You can only manage your own shops');
+    }
+
+    const existing = await this.prisma.shopProduct.findFirst({
+      where: { id: listingId, shopId },
+      select: { id: true },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('Shop product not found');
+    }
+
+    const data = {};
+
+    if (body.price != null) {
+      data.price = positivePrice(body.price, 'Price');
+    }
+
+    const stockInput = body.stockQuantity ?? body.stock;
+    if (stockInput != null) {
+      const stock = stockQuantity(stockInput, 'Stock quantity');
+      data.stockQty = stock;
+      data.inStock = stock > 0;
+    }
+
+    if (data.price === undefined && data.stockQty === undefined) {
+      throw new BadRequestException('Price or stock quantity is required');
+    }
+
+    const updated = await this.prisma.shopProduct.update({
+      where: { id: existing.id },
+      data,
+      include: SHOP_PRODUCT_INCLUDE,
+    });
+
+    return serializeShopProduct(updated);
+  }
+
   // All products listed in one shop, including out-of-stock ones.
   // With productId: only that product, or [] if the shop doesn't list it.
   // Reads the shared shop-product catalog table and keeps the public shape
@@ -277,6 +599,8 @@ export class ShopService {
         ownerId: user.sub,
         createdById: user.sub,
         name: text(body.name, 'Shop name', 120, true),
+        phone: text(body.phone, 'Phone', 30),
+        category: text(body.category, 'Category', 80),
         location: text(body.location, 'Location', 200, true),
         address: text(body.address, 'Address', 300),
         shopType: oneOf(body.shopType, SHOP_TYPES, 'physical', 'shopType'),
@@ -287,6 +611,15 @@ export class ShopService {
         origin: oneOf(body.origin, ORIGINS, 'seller', 'origin'),
       },
     });
+  }
+
+  createForOwner(ownerId, body = {}) {
+    const id = text(ownerId, 'ownerId', 64, true);
+    if (!UUID_PATTERN.test(id)) {
+      throw new BadRequestException('A valid ownerId is required');
+    }
+
+    return this.create({ sub: id }, body);
   }
 
   // Used when posting a purchase: reuse the selected shop (shop.id present),

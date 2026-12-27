@@ -31,6 +31,7 @@ services:
     command: sh -c "npx nodemon --exec node --watch apps/core-api --ext js apps/core-api/index.js"
     ports:
       - "3000:3000"
+      - "5555:5555"
     volumes:
       - ./backend:/app:z
       - backend_node_modules:/app/node_modules:z
@@ -71,6 +72,7 @@ services:
              node --watch apps/auth-service/index.js"
     ports:
       - "3001:3001"
+      - "5556:5556"
     volumes:
       - ./backend:/app:z
       - backend_node_modules:/app/node_modules:z
@@ -113,7 +115,13 @@ services:
     volumes:
       - scraper_jobs:/data/jobs
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')",
+        ]
       interval: 10s
       timeout: 5s
       retries: 5

@@ -19,6 +19,12 @@ export class PublicProductController {
     return this.productService.listCategories();
   }
 
+  @Get(':id/shops')
+  @Bind(Param('id'))
+  findShops(id) {
+    return this.productService.findShops(id);
+  }
+
   @Get(':id')
   @Bind(Param('id'))
   findOne(id) {

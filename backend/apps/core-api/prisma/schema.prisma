@@ -84,6 +84,8 @@ model Shop {
   ownerId      String?  @map("owner_id") @db.Uuid
   createdById  String?  @map("created_by_id") @db.Uuid
   name         String
+  phone        String?
+  category     String?
   shopType     String   @map("shop_type")
   location     String
   address      String?
@@ -122,6 +124,7 @@ model ShopProduct {
   id            String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   shopId        String              @map("shop_id") @db.Uuid
   productId     String              @map("product_id") @db.Uuid
+  price         Decimal?            @db.Decimal(10, 2)
   inStock       Boolean             @default(true) @map("in_stock")
   stockQty      Decimal?            @map("stock_qty") @db.Decimal(10, 3)
   isActive      Boolean             @default(true) @map("is_active")
@@ -138,6 +141,7 @@ model ShopProduct {
 
   @@unique([shopId, productId])
   @@index([productId])
+  @@index([shopId])
   @@index([updatedById])
   @@map("shop_products")
 }

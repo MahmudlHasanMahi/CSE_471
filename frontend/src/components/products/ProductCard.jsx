@@ -27,7 +27,12 @@ export default function ProductCard({ product }) {
           src={imageUrl}
           alt={name}
           loading="lazy"
-          sx={{ display: "block", width: "100%", height: 150, objectFit: "cover" }}
+          sx={{
+            display: "block",
+            width: "100%",
+            height: 150,
+            objectFit: "cover",
+          }}
         />
       ) : (
         <Box
@@ -43,13 +48,16 @@ export default function ProductCard({ product }) {
         </Box>
       )}
 
-      <Box sx={{ display: "flex", flexDirection: "column", flex: 1, p: "15px" }}>
+      <Box
+        sx={{ display: "flex", flexDirection: "column", flex: 1, p: "15px" }}
+      >
         <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1 }}>
           <Box sx={{ minWidth: 0 }}>
             <Typography
               component="h3"
               title={name}
               sx={{
+                cursor: "pointer",
                 fontSize: 16,
                 fontWeight: 600,
                 lineHeight: "22px",
@@ -64,7 +72,12 @@ export default function ProductCard({ product }) {
               </Link>
             </Typography>
             <Typography
-              sx={{ mt: "6px", fontSize: 11, lineHeight: "15px", color: "text.secondary" }}
+              sx={{
+                mt: "6px",
+                fontSize: 11,
+                lineHeight: "15px",
+                color: "text.secondary",
+              }}
             >
               {[category?.name, unit].filter(Boolean).join(" · ")}
             </Typography>
@@ -83,7 +96,9 @@ export default function ProductCard({ product }) {
                 fontWeight: 500,
                 lineHeight: "17px",
                 bgcolor: inStock ? designColors.inStockBg : designColors.outBg,
-                color: inStock ? designColors.inStockText : designColors.outText,
+                color: inStock
+                  ? designColors.inStockText
+                  : designColors.outText,
               }}
             >
               {inStock ? "In stock nearby" : "Out of Stock"}
@@ -92,13 +107,27 @@ export default function ProductCard({ product }) {
         </Box>
 
         <Box sx={{ mt: "auto" }}>
-          <Typography sx={{ mt: "10px", fontSize: 23, fontWeight: 600, lineHeight: "32px" }}>
+          <Typography
+            sx={{
+              mt: "10px",
+              fontSize: 23,
+              fontWeight: 600,
+              lineHeight: "32px",
+            }}
+          >
             {priceLabel(product)}
           </Typography>
           <Typography
-            sx={{ mt: "5px", fontSize: 11, lineHeight: "15px", color: "text.secondary" }}
+            sx={{
+              mt: "5px",
+              fontSize: 11,
+              lineHeight: "15px",
+              color: "text.secondary",
+            }}
           >
-            {shopCount != null ? `Lowest to highest · ${shopCount} shops` : "Listed price"}
+            {shopCount != null
+              ? `Lowest to highest · ${shopCount} shops`
+              : "Listed price"}
           </Typography>
           <Button
             fullWidth
