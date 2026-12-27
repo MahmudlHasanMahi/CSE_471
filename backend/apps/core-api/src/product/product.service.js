@@ -1,4 +1,9 @@
-import { BadRequestException, Dependencies, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Dependencies,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const DEFAULT_THRESHOLD = 0.3;
@@ -177,6 +182,27 @@ export class ProductService {
     }));
 
     return { items, page, limit, total, totalPages: Math.ceil(total / limit) };
+  }
+
+  // One product, for the product page
+  async findOne(id) {
+    if (!UUID_PATTERN.test(id)) {
+      throw new BadRequestException('A valid product id is required');
+    }
+    const product = await this.prisma.product.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        name: true,
+        brand: true,
+        description: true,
+        imageUrl: true,
+        unit: true,
+        category: { select: { id: true, name: true } },
+      },
+    });
+    if (!product) throw new NotFoundException(`Product ${id} not found`);
+    return product;
   }
 
   // Top-level categories with product counts, including direct subcategories

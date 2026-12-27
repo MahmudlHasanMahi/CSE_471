@@ -44,6 +44,14 @@ export function useProductList(params, { enabled = true } = {}) {
   });
 }
 
+export function useProduct(id) {
+  return useQuery({
+    queryKey: ["product", id],
+    queryFn: () => getFromCore(`/products/${id}`, undefined, "Unable to load the product."),
+    enabled: Boolean(id),
+  });
+}
+
 // Sidebar categories: { items: [{ id, name, count }], total }
 export function useCategories() {
   return useQuery({
