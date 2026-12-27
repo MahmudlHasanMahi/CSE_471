@@ -50,7 +50,9 @@ function LoginCard() {
         email: form.email.trim(),
         password: form.password,
       });
-      window.location.assign("/");
+      // The root MPA entry intentionally redirects to login. Send an
+      // authenticated user to the protected home entry instead.
+      window.location.assign("/home/");
     } catch (error) {
       setServerError(
         error?.message || "Something went wrong. Please try again.",

@@ -60,6 +60,14 @@ export default function AdminCatalog() {
               <Typography component="h1" variant="h4" fontWeight={800}>Catalog management</Typography>
               <Typography color="text.secondary">Manage registered shops, products, and the shop-product catalog.</Typography>
             </Box>
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+              <Button component="a" href="/seller/availability" variant="outlined">
+                Seller availability
+              </Button>
+              <Button component="a" href="/community/availability" variant="outlined">
+                Community availability
+              </Button>
+            </Stack>
           </Stack>
 
           <Paper variant="outlined" sx={{ overflow: "hidden" }}>

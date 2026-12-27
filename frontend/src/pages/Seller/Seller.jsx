@@ -1,8 +1,10 @@
 import { Box, Button, ButtonBase, Link, Typography } from "@mui/material";
 import KeyboardArrowDownRoundedIcon from "@mui/icons-material/KeyboardArrowDownRounded";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
+import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import { motion } from "framer-motion";
 import { Link as RouterLink, Outlet, useLocation } from "react-router-dom";
+import { useProfile } from "../../api/user.api";
 import { Profile } from "../../components/Profile";
 
 const NAV_TABS = [
@@ -20,6 +22,7 @@ const isTabActive = (pathname, tab) => {
 
 export default function Seller() {
   const { pathname } = useLocation();
+  const { data: profile } = useProfile();
 
   return (
     <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
@@ -197,20 +200,32 @@ export default function Seller() {
           })}
         </Box>
 
-        <Button
-          component={RouterLink}
-          to="/seller/register-store"
-          color="inherit"
-          startIcon={<AddRoundedIcon />}
-          sx={{
-            color: "text.secondary",
-            whiteSpace: "nowrap",
-            flexShrink: 0,
-            "&:hover": { color: "primary.main" },
-          }}
-        >
-          Register New Store
-        </Button>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexShrink: 0 }}>
+          {profile?.role === "admin" && (
+            <Button
+              component="a"
+              href="/home/catalog"
+              color="inherit"
+              startIcon={<AdminPanelSettingsIcon />}
+              sx={{ color: "text.secondary", whiteSpace: "nowrap", "&:hover": { color: "primary.main" } }}
+            >
+              Manage catalog
+            </Button>
+          )}
+          <Button
+            component={RouterLink}
+            to="/seller/register-store"
+            color="inherit"
+            startIcon={<AddRoundedIcon />}
+            sx={{
+              color: "text.secondary",
+              whiteSpace: "nowrap",
+              "&:hover": { color: "primary.main" },
+            }}
+          >
+            Register New Store
+          </Button>
+        </Box>
       </Box>
 
       <Outlet />
