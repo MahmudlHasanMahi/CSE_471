@@ -30,6 +30,7 @@ model Profile {
   updatedShopAvailabilities ShopProduct[] @relation("AvailabilityUpdatedBy")
   comPostVotes              ComPostVote[]
   commentVotes              CommentVote[]
+  carts                     Cart[]
 
   @@map("profiles")
 }
@@ -73,6 +74,7 @@ model Product {
   comPosts     ComPost[]
   comments     Comment[]
   postItems    PostItem[]
+  cart         Cart[]
 
   @@index([categoryId])
   @@index([tags], type: Gin)
@@ -270,4 +272,18 @@ model CommentVote {
   @@id([userId, commentId])
   @@index([commentId])
   @@map("comment_votes")
+}
+
+model Cart {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  name      String   @default("My Cart")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user     Profile   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  products Product[]
+
+  @@index([userId])
+  @@map("carts")
 }
