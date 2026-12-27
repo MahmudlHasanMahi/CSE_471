@@ -86,7 +86,7 @@ export class CheckService {
     if (hits.length === 0) return [];
 
     const rows = await this.prisma.product.findMany({
-      where: { id: { in: hits.map((h) => h.id) }, isActive: true },
+      where: { id: { in: hits.map((h) => h.id) } },
       select: { id: true, name: true, unit: true },
     });
 
