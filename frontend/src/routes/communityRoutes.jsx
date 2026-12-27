@@ -2,6 +2,7 @@ import Community from "../pages/community/Community";
 import MakePost from "../components/MakePost";
 import Products from "../components/Products";
 import ProductPage from "../components/products/ProductPage";
+import Availability from "../pages/availability/Availability";
 import CommunityFeed from "../components/community/CommunityFeed";
 import PostDiscussion from "../components/community/PostDiscussion";
 import CommunityProfile from "../components/community/CommunityProfile";
@@ -20,6 +21,7 @@ const communityRoutes = [
       { path: "my-purchases", element: <MakePost /> },
       { path: "products", element: <Products /> },
       { path: "products/:productId", element: <ProductPage /> },
+      { path: "availability", element: <Availability /> },
     ],
   },
 ];

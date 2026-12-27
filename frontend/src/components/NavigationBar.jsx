@@ -21,7 +21,9 @@ import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import StorefrontOutlinedIcon from "@mui/icons-material/StorefrontOutlined";
 import SearchIcon from "@mui/icons-material/Search";
 import CloseIcon from "@mui/icons-material/Close";
+import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import { useGetProducts } from "../api/product.api";
+import { useProfile } from "../api/user.api";
 import { sectionRoot } from "../utils";
 import { Profile } from "./Profile";
 
@@ -30,6 +32,7 @@ import { Profile } from "./Profile";
 const NAV_ITEMS = [
   { label: "Community", path: "" },
   { label: "Products", path: "products" },
+  { label: "Availability", path: "availability" },
   { label: "Price Trends", path: "price-trends" },
   { label: "Make Post", path: "make-post", communityOnly: true },
   { label: "Shops & Bazaars", path: "shops-bazaars" },
@@ -265,6 +268,7 @@ const NavigationBar = () => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { data: profile } = useProfile();
 
   const root = sectionRoot(pathname);
   const productsPath = `${root}/products`;
@@ -361,16 +365,29 @@ const NavigationBar = () => {
           })}
         </Box>
 
-        <Button
-          component="a"
-          href="/seller"
-          color="inherit"
-          sx={{ color: "text.secondary" }}
-          startIcon={<StorefrontOutlinedIcon />}
-          endIcon={<ArrowForwardIcon />}
-        >
-          For sellers
-        </Button>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          {profile?.role === "admin" && (
+            <Button
+              component="a"
+              href="/home/catalog"
+              color="inherit"
+              startIcon={<AdminPanelSettingsIcon />}
+              sx={{ color: "text.secondary", whiteSpace: "nowrap" }}
+            >
+              Manage catalog
+            </Button>
+          )}
+          <Button
+            component="a"
+            href="/seller"
+            color="inherit"
+            sx={{ color: "text.secondary" }}
+            startIcon={<StorefrontOutlinedIcon />}
+            endIcon={<ArrowForwardIcon />}
+          >
+            For sellers
+          </Button>
+        </Box>
       </Box>
     </>
   );

@@ -504,7 +504,8 @@ export class ShopService {
 
   // All products listed in one shop, including out-of-stock ones.
   // With productId: only that product, or [] if the shop doesn't list it.
-  // Reads ShopProduct (mapped to shop_products).
+  // Reads the shared shop-product catalog table and keeps the public shape
+  // compatible with the product page.
   async findProducts(shopId, productId) {
     if (!UUID_PATTERN.test(shopId)) {
       throw new BadRequestException('A valid shop id is required');

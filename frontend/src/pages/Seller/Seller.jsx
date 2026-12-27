@@ -11,6 +11,7 @@ import {
 import KeyboardArrowDownRoundedIcon from "@mui/icons-material/KeyboardArrowDownRounded";
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
+import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import { motion } from "framer-motion";
 import {
   Link as RouterLink,
@@ -18,6 +19,7 @@ import {
   useLocation,
   useNavigate,
 } from "react-router-dom";
+import { useProfile } from "../../api/user.api";
 import { Profile } from "../../components/Profile";
 import { useSellerShop } from "./useSellerShop";
 
@@ -36,6 +38,7 @@ const isTabActive = (pathname, tab) => {
 
 export default function Seller() {
   const { pathname } = useLocation();
+  const { data: profile } = useProfile();
   const navigate = useNavigate();
   const { shops, selectedShop, isLoading } = useSellerShop();
   const [shopMenuAnchor, setShopMenuAnchor] = useState(null);
@@ -320,20 +323,32 @@ export default function Seller() {
           })}
         </Box>
 
-        <Button
-          component={RouterLink}
-          to="/seller/register-store"
-          color="inherit"
-          startIcon={<AddRoundedIcon />}
-          sx={{
-            color: "text.secondary",
-            whiteSpace: "nowrap",
-            flexShrink: 0,
-            "&:hover": { color: "primary.main" },
-          }}
-        >
-          Register New Store
-        </Button>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexShrink: 0 }}>
+          {profile?.role === "admin" && (
+            <Button
+              component="a"
+              href="/home/catalog"
+              color="inherit"
+              startIcon={<AdminPanelSettingsIcon />}
+              sx={{ color: "text.secondary", whiteSpace: "nowrap", "&:hover": { color: "primary.main" } }}
+            >
+              Manage catalog
+            </Button>
+          )}
+          <Button
+            component={RouterLink}
+            to="/seller/register-store"
+            color="inherit"
+            startIcon={<AddRoundedIcon />}
+            sx={{
+              color: "text.secondary",
+              whiteSpace: "nowrap",
+              "&:hover": { color: "primary.main" },
+            }}
+          >
+            Register New Store
+          </Button>
+        </Box>
       </Box>
 
       <Outlet />

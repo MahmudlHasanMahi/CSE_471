@@ -4,6 +4,8 @@ import PostDiscussion from "../components/community/PostDiscussion";
 import CommunityProfile from "../components/community/CommunityProfile";
 import Products from "../components/Products";
 import InventoryPricing from "../pages/Seller/InventoryPricing";
+import SellerPlaceholder from "../pages/Seller/SellerPlaceholder";
+import Availability from "../pages/availability/Availability";
 import MyStores from "../components/Mystores";
 import RegisterStore from "../components/RegisterStore";
 const sellerRoutes = [
@@ -27,6 +29,7 @@ const sellerRoutes = [
       { path: "shops-bazaars", element: <MakePost /> },
       { path: "my-purchases", element: <MakePost /> },
       { path: "products", element: <Products /> },
+      { path: "availability", element: <Availability management /> },
     ],
   },
 ];

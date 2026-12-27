@@ -6,6 +6,8 @@ import { PostModule } from './post/post.module';
 import { ProductModule } from './product/product.module';
 import { ComPostModule } from './com_post/com_post.module';
 import { ShopModule } from './shop/shop.module';
+import { CatalogModule } from './catalog/catalog.module';
+import { AvailabilityModule } from './availability/availability.module';
 
 @Module({
   imports: [
@@ -14,6 +16,8 @@ import { ShopModule } from './shop/shop.module';
     ProductModule,
     ComPostModule,
     ShopModule,
+    CatalogModule,
+    AvailabilityModule,
   ],
   controllers: [AppController],
   providers: [AppService],
