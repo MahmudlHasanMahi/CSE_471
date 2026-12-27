@@ -13,6 +13,7 @@ const MAX_LIMIT = 100;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const USER_PRODUCT_SOURCE = 'customer';
+const MAX_SOURCE_PRICE = 99999999.99;
 const SORT_OPTIONS = {
   name: { name: 'asc' },
   price_asc: { sourcePrice: 'asc' },
@@ -55,19 +56,21 @@ export class ProductService {
       const existing = await this.prisma.product.findUnique({
         where: { id: productId },
       });
-      if (existing) return existing;
+      if (existing?.isActive) return existing;
     }
 
     const existingUserProduct = await this.prisma.product.findFirst({
       where: {
         name: { equals: String(item.name ?? '').trim(), mode: 'insensitive' },
         source: USER_PRODUCT_SOURCE,
+        isActive: true,
       },
       orderBy: { createdAt: 'asc' },
     });
     if (existingUserProduct) return existingUserProduct;
 
     const categoryId = await this.resolveCategoryId(item.category);
+    const { sizeValue, price } = item;
 
     return this.prisma.product.create({
       data: {
@@ -76,10 +79,19 @@ export class ProductService {
         brand: null,
         description: null,
         imageUrl: null,
+        packageQuantity:
+          Number.isFinite(sizeValue) &&
+          sizeValue >= 0.001 &&
+          sizeValue <= 9999999.999
+            ? sizeValue
+            : null,
         unit: item.sizeUnit || 'pcs',
         tags: [],
-        sourcePrice: item.total,
         source: USER_PRODUCT_SOURCE,
+        sourcePrice:
+          Number.isFinite(price) && price >= 0 && price <= MAX_SOURCE_PRICE
+            ? price
+            : 0,
       },
     });
   }
@@ -133,7 +145,7 @@ export class ProductService {
       ? params.sort
       : 'name';
 
-    const where = {};
+    const where = { isActive: true };
 
     // Matches the category itself and its direct subcategories.
     if (UUID_PATTERN.test(categoryId)) {

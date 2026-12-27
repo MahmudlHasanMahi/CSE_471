@@ -30,6 +30,7 @@ import { Profile } from "./Profile";
 const NAV_ITEMS = [
   { label: "Community", path: "" },
   { label: "Products", path: "products" },
+  { label: "Availability", path: "availability" },
   { label: "Price Trends", path: "price-trends" },
   { label: "Make Post", path: "make-post", communityOnly: true },
   { label: "Shops & Bazaars", path: "shops-bazaars" },

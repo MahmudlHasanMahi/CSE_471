@@ -113,7 +113,7 @@ export class ShopService {
   }
 
   async addProductDetails(shops, productId) {
-    const listings = await this.prisma.shopProductTemp.findMany({
+    const listings = await this.prisma.shopProduct.findMany({
       where: { productId, shopId: { in: shops.map((shop) => shop.id) } },
       include: { product: { select: { sourcePrice: true } } },
     });
@@ -182,8 +182,8 @@ export class ShopService {
 
   // All products listed in one shop, including out-of-stock ones.
   // With productId: only that product, or [] if the shop doesn't list it.
-  // Reads the temporary ShopProductTemp table: when the real table arrives,
-  // change the query here and keep the returned shape the same.
+  // Reads the shared shop-product catalog table and keeps the public shape
+  // compatible with the product page.
   async findProducts(shopId, productId) {
     if (!UUID_PATTERN.test(shopId)) {
       throw new BadRequestException('A valid shop id is required');
@@ -199,7 +199,7 @@ export class ShopService {
     });
     if (!shop) throw new NotFoundException(`Shop ${shopId} not found`);
 
-    const listings = await this.prisma.shopProductTemp.findMany({
+    const listings = await this.prisma.shopProduct.findMany({
       where: { shopId, ...(productId !== undefined ? { productId } : {}) },
       include: { product: { include: { category: true } } },
       orderBy: { product: { name: 'asc' } },

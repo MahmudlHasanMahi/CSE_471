@@ -84,7 +84,7 @@ export class PostService {
       post.items.map((item) => item.productId).filter(Boolean),
     );
 
-    return tx.shopProductTemp.createMany({
+    return tx.shopProduct.createMany({
       data: [...productIds].map((productId) => ({
         shopId: post.shopId,
         productId,
