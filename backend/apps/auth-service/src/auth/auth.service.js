@@ -9,6 +9,7 @@ import { Dependencies } from '@nestjs/common';
 import bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service';
 import { CoreProfilesClient } from './core-profiles.client';
+import { CoreShopsClient } from './core-shops.client';
 import { TokenService } from './token.service';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -16,20 +17,25 @@ const PASSWORD_MIN_LENGTH = 8;
 const PASSWORD_MAX_LENGTH = 128;
 const NAME_MAX_LENGTH = 120;
 const BCRYPT_ROUNDS = 12;
+const SELF_REGISTRATION_ROLES = ['member', 'seller'];
 
 @Injectable()
-@Dependencies(PrismaService, TokenService, CoreProfilesClient)
+@Dependencies(PrismaService, TokenService, CoreProfilesClient, CoreShopsClient)
 export class AuthService {
-  constructor(prisma, tokenService, coreProfilesClient) {
+  constructor(prisma, tokenService, coreProfilesClient, coreShopsClient) {
     this.prisma = prisma;
     this.tokenService = tokenService;
     this.coreProfilesClient = coreProfilesClient;
+    this.coreShopsClient = coreShopsClient;
   }
 
   async register(body, context = {}) {
     const email = this.normalizeEmail(body?.email);
     const password = this.validatePassword(body?.password);
     const name = this.validateName(body?.name);
+    const roleName = this.validateRegistrationRole(body?.role);
+    const shop =
+      roleName === 'seller' ? this.validateShopDetails(body?.shop) : null;
 
     const existing = await this.prisma.user.findUnique({
       where: { email },
@@ -37,14 +43,21 @@ export class AuthService {
     });
 
     if (existing) {
-      return this.resumePendingRegistration(existing, password, name, context);
+      return this.resumePendingRegistration(
+        existing,
+        password,
+        name,
+        context,
+        roleName,
+        shop,
+      );
     }
 
     const role = await this.prisma.role.findUnique({
-      where: { name: 'member' },
+      where: { name: roleName },
     });
     if (!role) {
-      throw new Error('Default member role is not configured');
+      throw new Error(`The "${roleName}" role is not configured`);
     }
 
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
@@ -72,6 +85,8 @@ export class AuthService {
             password,
             name,
             context,
+            roleName,
+            shop,
           );
         }
         throw new ConflictException(
@@ -81,10 +96,17 @@ export class AuthService {
       throw error;
     }
 
-    return this.completeRegistration(user, name, context);
+    return this.completeRegistration(user, name, context, role, shop);
   }
 
-  async resumePendingRegistration(user, password, name, context) {
+  async resumePendingRegistration(
+    user,
+    password,
+    name,
+    context,
+    roleName,
+    shop,
+  ) {
     if (user.status !== 'pending') {
       throw new ConflictException('An account with this email already exists');
     }
@@ -97,18 +119,35 @@ export class AuthService {
       throw new ConflictException('An account with this email already exists');
     }
 
-    return this.completeRegistration(user, name, context);
+    const role = await this.prisma.role.findUnique({
+      where: { name: roleName },
+    });
+    if (!role) {
+      throw new Error(`The "${roleName}" role is not configured`);
+    }
+
+    return this.completeRegistration(user, name, context, role, shop);
   }
 
-  async completeRegistration(user, name, context) {
+  async completeRegistration(user, name, context, role, shop = null) {
     await this.coreProfilesClient.createProfile({
       id: user.id,
       name,
     });
 
+    if (shop) {
+      await this.coreShopsClient.createShop({
+        ownerId: user.id,
+        shop,
+      });
+    }
+
     const activeUser = await this.prisma.user.update({
       where: { id: user.id },
-      data: { status: 'active' },
+      data: {
+        status: 'active',
+        roleId: role.id,
+      },
       include: { role: true },
     });
 
@@ -323,6 +362,56 @@ export class AuthService {
       throw new BadRequestException('A valid email address is required');
     }
     return value.trim().toLowerCase();
+  }
+
+  validateShopDetails(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new BadRequestException(
+        'Shop details are required for seller registration',
+      );
+    }
+
+    const name = this.requireText(value.name, 'Shop name', 120);
+    const address = this.requireText(value.address, 'Shop address', 300);
+    const phone = this.requireText(value.phone, 'Shop phone number', 30);
+    const category = this.requireText(value.category, 'Shop category', 80);
+
+    return {
+      name,
+      address,
+      location: address,
+      phone,
+      category,
+    };
+  }
+
+  requireText(value, label, maxLength) {
+    if (typeof value !== 'string' || value.trim().length === 0) {
+      throw new BadRequestException(`${label} is required`);
+    }
+
+    const textValue = value.trim();
+    if (textValue.length > maxLength) {
+      throw new BadRequestException(
+        `${label} must be at most ${maxLength} characters`,
+      );
+    }
+    return textValue;
+  }
+
+  validateRegistrationRole(value) {
+    if (value == null || value === '') return 'member';
+    if (typeof value !== 'string') {
+      throw new BadRequestException('role must be a string');
+    }
+
+    const role = value.trim().toLowerCase();
+    if (!SELF_REGISTRATION_ROLES.includes(role)) {
+      throw new BadRequestException(
+        `role must be one of: ${SELF_REGISTRATION_ROLES.join(', ')}`,
+      );
+    }
+    return role;
   }
 
   validatePassword(value) {

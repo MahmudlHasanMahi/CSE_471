@@ -5,6 +5,7 @@ import {
   Button,
   ButtonBase,
   Checkbox,
+  CircularProgress,
   Dialog,
   InputBase,
   MenuItem,
@@ -22,90 +23,67 @@ import "@fontsource/inter/600.css";
 import "@fontsource/inter/700.css";
 import { colors } from "../../../theme";
 import { designColors, formatPrice } from "../../components/products/format";
+import { useCategories } from "../../api/product.api";
+import {
+  useCreateShopProduct,
+  useGetShopProducts,
+  useUpdateShopProduct,
+} from "../../api/shop.api";
+import { ProductNameField, UnitField } from "../../components/MakePost";
+import { useSellerShop } from "./useSellerShop";
 
 const LOW_STOCK_LIMIT = 10;
+const STALE_AFTER_DAYS = 6;
 
-// id, name, size, category, price, stock, communityPrice, communityReports, emoji, stale
-const DUMMY_PRODUCTS = [
-  [
-    "miniket-rice",
-    "Miniket rice",
-    "1 kg",
-    "Grocery",
-    72,
-    40,
-    70,
-    3,
-    "🍚",
-    false,
-  ],
-  [
-    "masoor-dal",
-    "Masoor dal",
-    "1 kg",
-    "Grocery",
-    132,
-    25,
-    null,
-    0,
-    "🥣",
-    false,
-  ],
-  [
-    "soybean-oil",
-    "Soybean oil",
-    "1 litre",
-    "Grocery",
-    172,
-    6,
-    175,
-    2,
-    "🛢️",
-    false,
-  ],
-  ["red-onion", "Red onion", "1 kg", "Produce", 60, 35, 62, 4, "🧅", true],
-  ["potato", "Potato", "1 kg", "Produce", 40, 0, 42, 1, "🥔", true],
-  ["farm-eggs", "Farm eggs", "1 piece", "Dairy", 13, 120, 12, 5, "🥚", false],
-  [
-    "fresh-tomato",
-    "Fresh tomato",
-    "1 kg",
-    "Produce",
-    78,
-    8,
-    null,
-    0,
-    "🍅",
-    false,
-  ],
-].map(
-  ([
-    id,
-    name,
-    size,
-    category,
-    price,
-    stock,
-    communityPrice,
-    communityReports,
-    emoji,
-    stale,
-  ]) => ({
-    id,
-    name,
-    size,
-    category,
-    price,
-    stock,
-    communityPrice,
-    communityReports,
-    emoji,
-    stale,
-    image: `/images/products/${id}.png`,
-  }),
-);
+const CATEGORY_EMOJI = [
+  ["produce", "🥬"],
+  ["vegetable", "🥬"],
+  ["fruit", "🍎"],
+  ["grocery", "🛒"],
+  ["dairy", "🥚"],
+  ["egg", "🥚"],
+  ["meat", "🍗"],
+  ["chicken", "🍗"],
+  ["fish", "🐟"],
+  ["bakery", "🍞"],
+  ["beverage", "🥤"],
+  ["drink", "🥤"],
+  ["snack", "🍪"],
+  ["spice", "🧂"],
+];
 
-const CATEGORIES = [...new Set(DUMMY_PRODUCTS.map((p) => p.category))];
+const categoryEmoji = (category = "") =>
+  CATEGORY_EMOJI.find(([key]) => category.toLowerCase().includes(key))?.[1] ??
+  "🛍️";
+
+// Shape of an API shop product -> shape used by this page.
+function toProduct(item) {
+  const category = item.product?.category ?? "Uncategorized";
+  const updated = item.lastUpdatedAt
+    ? new Date(item.lastUpdatedAt).getTime()
+    : null;
+  const staleDays = updated
+    ? Math.max(0, Math.floor((Date.now() - updated) / (24 * 60 * 60 * 1000)))
+    : 0;
+
+  const communityPrice = item.product?.sourcePrice;
+
+  return {
+    id: item.id,
+    name: item.product?.name ?? "Unknown product",
+    size: item.product?.unit || "1 pc",
+    category,
+    price: Number(item.price) || 0,
+    stock: item.stockQuantity ?? null,
+    availability: item.availability ?? "unknown",
+    communityPrice:
+      communityPrice == null ? null : Number(communityPrice),
+    emoji: categoryEmoji(category),
+    stale: staleDays >= STALE_AFTER_DAYS,
+    staleDays,
+    image: item.product?.imageUrl || null,
+  };
+}
 
 const STATUS_OPTIONS = {
   in_stock: {
@@ -119,17 +97,24 @@ const STATUS_OPTIONS = {
     bg: designColors.outBg,
     color: designColors.outText,
   },
+  unknown: { label: "Unknown", bg: "#F1ECE2", color: "#6B6257" },
 };
 
-const getStatus = (stock) => {
-  if (stock === 0) return "out_of_stock";
-  return stock <= LOW_STOCK_LIMIT ? "low_stock" : "in_stock";
+const getStatus = ({ stock, availability }) => {
+  const hasStock = stock != null && stock !== "";
+  if (availability === "out_of_stock" || (hasStock && Number(stock) <= 0))
+    return "out_of_stock";
+  if (availability === "unknown" && !hasStock) return "unknown";
+  return hasStock && Number(stock) <= LOW_STOCK_LIMIT
+    ? "low_stock"
+    : "in_stock";
 };
 
-const attentionNote = ({ stock, stale }) => {
-  if (getStatus(stock) === "out_of_stock") return "Out of stock";
-  if (getStatus(stock) === "low_stock") return "Running low";
-  return stale ? "Not updated in 6d" : null;
+const attentionNote = (product) => {
+  const status = getStatus(product);
+  if (status === "out_of_stock") return "Out of stock";
+  if (status === "low_stock") return "Running low";
+  return product.stale ? `Not updated in ${product.staleDays}d` : null;
 };
 
 const muted = { fontSize: 12, lineHeight: "17px", color: "text.secondary" };
@@ -251,7 +236,7 @@ function FilterSelect({ label, value, allLabel, options, onChange }) {
 // Shows the photo, or the emoji if the file is missing.
 function ProductImage({ product }) {
   const [failed, setFailed] = useState(false);
-  if (failed) {
+  if (failed || !product.image) {
     return (
       <Box
         component="span"
@@ -322,8 +307,7 @@ function ProductCard({
   onEdit,
   onSavedShown,
 }) {
-  const status = STATUS_OPTIONS[getStatus(product.stock)];
-  const reports = product.communityReports;
+  const status = STATUS_OPTIONS[getStatus(product)];
 
   return (
     <Box
@@ -444,7 +428,7 @@ function ProductCard({
           <Typography sx={valueSx}>{formatPrice(product.price)}</Typography>
         </Row>
         <Row label="Stock Qty">
-          <Typography sx={valueSx}>{product.stock}</Typography>
+          <Typography sx={valueSx}>{product.stock ?? "—"}</Typography>
         </Row>
         <Row label="Status">
           <Box sx={{ display: "flex", gap: "5px" }}>
@@ -471,12 +455,9 @@ function ProductCard({
           </Box>
         </Row>
         <Row label="Community Data">
-          {reports > 0 ? (
+          {product.communityPrice != null ? (
             <Typography sx={{ ...valueSx, fontSize: 12 }}>
-              {formatPrice(product.communityPrice)}{" "}
-              <Box component="span" sx={{ fontSize: 10.5, fontWeight: 400 }}>
-                ({reports} {reports === 1 ? "report" : "reports"})
-              </Box>
+              {formatPrice(product.communityPrice)}
             </Typography>
           ) : (
             <Typography sx={{ ...muted, fontSize: 11 }}>No data</Typography>
@@ -530,6 +511,7 @@ function Stepper({ label, value, onChange, min, pattern }) {
         </ButtonBase>
         <InputBase
           value={value}
+          placeholder="0"
           onChange={(e) => onChange(e.target.value.replace(pattern, ""))}
           inputProps={{
             inputMode: "decimal",
@@ -550,26 +532,30 @@ function Stepper({ label, value, onChange, min, pattern }) {
   );
 }
 
-function EditDialog({ open, product, onClose, onSave }) {
-  const [price, setPrice] = useState(String(product.price));
-  const [stock, setStock] = useState(String(product.stock));
-  const valid = Number(price) > 0 && stock !== "";
-
+// Shared popup frame for adding and editing a product.
+function FormDialog({
+  open,
+  onClose,
+  eyebrow,
+  title,
+  subtitle,
+  submitLabel,
+  valid,
+  busy = false,
+  error = "",
+  onSubmit,
+  children,
+}) {
   const submit = (e) => {
     e.preventDefault();
-    if (valid)
-      onSave(product.id, {
-        price: Number(price),
-        stock: Number(stock),
-        stale: false,
-      });
+    if (valid && !busy) onSubmit();
   };
 
   return (
     <Dialog
       open={open}
-      onClose={onClose}
-      aria-labelledby="edit-product-title"
+      onClose={busy ? undefined : onClose}
+      aria-labelledby="product-dialog-title"
       sx={{
         "& .MuiBackdrop-root": { bgcolor: "rgba(45, 25, 40, 0.28)" },
         "& .MuiDialog-paper": {
@@ -590,6 +576,7 @@ function EditDialog({ open, product, onClose, onSave }) {
             display: "flex",
             justifyContent: "space-between",
             alignItems: "flex-start",
+            gap: 2,
           }}
         >
           <Box>
@@ -601,10 +588,10 @@ function EditDialog({ open, product, onClose, onSave }) {
                 textTransform: "uppercase",
               }}
             >
-              Edit product
+              {eyebrow}
             </Typography>
             <Typography
-              id="edit-product-title"
+              id="product-dialog-title"
               component="h2"
               sx={{
                 mt: "8px",
@@ -613,10 +600,10 @@ function EditDialog({ open, product, onClose, onSave }) {
                 color: "primary.main",
               }}
             >
-              {product.name}
+              {title}
             </Typography>
             <Typography sx={{ ...muted, mt: "4px", fontSize: 13 }}>
-              {product.size} · {product.category}
+              {subtitle}
             </Typography>
           </Box>
           <ButtonBase
@@ -628,41 +615,30 @@ function EditDialog({ open, product, onClose, onSave }) {
           </ButtonBase>
         </Box>
 
-        <Typography sx={{ ...muted, mt: "22px", fontSize: 13 }}>
-          Adjust the values, then confirm your changes.
-        </Typography>
-        <Stepper
-          label="Price (BDT)"
-          value={price}
-          onChange={setPrice}
-          min={1}
-          pattern={/[^\d.]/g}
-        />
-        <Stepper
-          label="Stock quantity"
-          value={stock}
-          onChange={setStock}
-          min={0}
-          pattern={/\D/g}
-        />
+        {children}
 
-        <Typography
-          sx={{
-            ...muted,
-            mt: "24px",
-            px: "12px",
-            py: "13px",
-            borderRadius: "8px",
-            bgcolor: "#F3EFE8",
-          }}
-        >
-          Stock status updates automatically on confirmation.
-        </Typography>
+        {error && (
+          <Typography
+            role="alert"
+            sx={{
+              mt: "16px",
+              px: "12px",
+              py: "10px",
+              borderRadius: "8px",
+              bgcolor: "error.light",
+              color: "error.main",
+              fontSize: 13,
+            }}
+          >
+            {error}
+          </Typography>
+        )}
 
-        <Box sx={{ display: "flex", gap: "12px", mt: "20px" }}>
+        <Box sx={{ display: "flex", gap: "12px", mt: "24px" }}>
           <Button
             variant="outlined"
             onClick={onClose}
+            disabled={busy}
             sx={{ ...outlinedSx, width: 130 }}
           >
             Cancel
@@ -670,14 +646,246 @@ function EditDialog({ open, product, onClose, onSave }) {
           <Button
             type="submit"
             variant="contained"
-            disabled={!valid}
+            disabled={!valid || busy}
             sx={{ ...buttonSx, flex: 1 }}
           >
-            Confirm changes
+            {submitLabel}
           </Button>
         </Box>
       </Box>
     </Dialog>
+  );
+}
+
+function EditDialog({ open, product, onClose, onSave }) {
+  const [price, setPrice] = useState(String(product.price));
+  const [stock, setStock] = useState(
+    product.stock == null ? "" : String(product.stock),
+  );
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+
+  const submit = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    setSubmitError("");
+    try {
+      await onSave(product.id, {
+        price: Number(price),
+        stock: Number(stock),
+      });
+    } catch (err) {
+      setSubmitError(err?.message || "Could not update the product.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <FormDialog
+      open={open}
+      onClose={onClose}
+      eyebrow="Edit product"
+      title={product.name}
+      subtitle={`${product.size} · ${product.category}`}
+      submitLabel={submitting ? "Saving..." : "Confirm changes"}
+      valid={Number(price) > 0 && stock !== ""}
+      busy={submitting}
+      error={submitError}
+      onSubmit={submit}
+    >
+      <Stepper
+        label="Price (BDT)"
+        value={price}
+        onChange={setPrice}
+        min={1}
+        pattern={/[^\d.]/g}
+      />
+      <Stepper
+        label="Stock quantity"
+        value={stock}
+        onChange={setStock}
+        min={0}
+        pattern={/\D/g}
+      />
+      <Typography
+        sx={{
+          ...muted,
+          mt: "24px",
+          px: "12px",
+          py: "13px",
+          borderRadius: "8px",
+          bgcolor: "#F3EFE8",
+        }}
+      >
+        Stock status updates automatically on confirmation.
+      </Typography>
+    </FormDialog>
+  );
+}
+
+const fieldLabelSx = {
+  mb: "9px",
+  fontSize: 13,
+  fontWeight: 600,
+  color: "primary.main",
+};
+
+function AddProductDialog({ open, onClose, onAdd }) {
+  const [name, setName] = useState("");
+  const [productId, setProductId] = useState("");
+  const [categoryId, setCategoryId] = useState("");
+  const [unitValue, setUnitValue] = useState("1");
+  const [unit, setUnit] = useState("kg");
+  const [price, setPrice] = useState("");
+  const [stock, setStock] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+
+  const {
+    data: categoriesData,
+    isLoading: categoriesLoading,
+    isError: categoriesError,
+  } = useCategories();
+  const categoryOptions = categoriesData?.items ?? [];
+  const selectedCategoryId =
+    categoryId || categoryOptions[0]?.id || "";
+
+  const valid =
+    Boolean(name.trim() && selectedCategoryId) &&
+    Number(unitValue) > 0 &&
+    Number(price) > 0 &&
+    stock !== "";
+
+  const handleSelectProduct = (option) => {
+    setProductId(option?.id ?? "");
+    setName(option?.label ?? "");
+  };
+
+  const submit = async () => {
+    if (!valid || submitting) return;
+    setSubmitting(true);
+    setSubmitError("");
+    try {
+      await onAdd({
+        productId: productId || undefined,
+        name: name.trim(),
+        categoryId: selectedCategoryId,
+        unitValue: Number(unitValue),
+        unit,
+        price: Number(price),
+        stock: Number(stock),
+      });
+    } catch (err) {
+      setSubmitError(err?.message || "Could not add the product.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <FormDialog
+      open={open}
+      onClose={onClose}
+      eyebrow="New product"
+      title="Add product"
+      subtitle="Enter the product details, price and quantity."
+      submitLabel={submitting ? "Adding..." : "Add product"}
+      valid={valid}
+      busy={submitting}
+      error={submitError}
+      onSubmit={submit}
+    >
+      <Box sx={{ mt: "22px" }}>
+        <Typography sx={fieldLabelSx}>Product name</Typography>
+        <ProductNameField
+          value={name}
+          productId={productId}
+          onSelect={handleSelectProduct}
+        />
+      </Box>
+
+      <Box sx={{ mt: "18px" }}>
+        <Typography sx={fieldLabelSx}>Unit / package size</Typography>
+        <UnitField
+          value={unitValue}
+          unit={unit}
+          onValueChange={setUnitValue}
+          onUnitChange={setUnit}
+        />
+      </Box>
+
+      <Box sx={{ mt: "18px" }}>
+        <Typography sx={fieldLabelSx}>Category</Typography>
+        <Select
+          value={selectedCategoryId}
+          onChange={(e) => setCategoryId(e.target.value)}
+          displayEmpty
+          input={<InputBase />}
+          IconComponent={KeyboardArrowDownIcon}
+          disabled={categoriesLoading || categoryOptions.length === 0}
+          inputProps={{ "aria-label": "Category" }}
+          sx={{
+            width: "100%",
+            height: 44,
+            px: "12px",
+            fontSize: 14,
+            color: "primary.main",
+            bgcolor: "background.paper",
+            border: 1,
+            borderColor: "divider",
+            borderRadius: "9px",
+            "&.Mui-focused": { borderColor: "primary.main" },
+            "& .MuiSelect-select": {
+              p: 0,
+              height: "100%",
+              display: "flex",
+              alignItems: "center",
+            },
+            "& .MuiSelect-icon": {
+              fontSize: 16,
+              top: "calc(50% - 8px)",
+              right: 8,
+            },
+            "&.Mui-disabled": { bgcolor: "#F7F4EF" },
+          }}
+        >
+          {categoryOptions.length === 0 && (
+            <MenuItem value="" disabled sx={{ fontSize: 13 }}>
+              {categoriesLoading
+                ? "Loading categories..."
+                : categoriesError
+                  ? "Could not load categories"
+                  : "No categories available"}
+            </MenuItem>
+          )}
+          {categoryOptions.map((category) => (
+            <MenuItem
+              key={category.id}
+              value={category.id}
+              sx={{ fontSize: 13 }}
+            >
+              {category.name}
+            </MenuItem>
+          ))}
+        </Select>
+      </Box>
+
+      <Stepper
+        label="Price (BDT)"
+        value={price}
+        onChange={setPrice}
+        min={1}
+        pattern={/[^\d.]/g}
+      />
+      <Stepper
+        label="Quantity"
+        value={stock}
+        onChange={setStock}
+        min={0}
+        pattern={/\D/g}
+      />
+    </FormDialog>
   );
 }
 
@@ -774,21 +982,73 @@ function QuickTips() {
   );
 }
 
-export default function InventoryPricing() {
-  const [products, setProducts] = useState(DUMMY_PRODUCTS);
+// Downloads the given rows as a CSV file that Excel can open.
+function exportCsv(shopName, rows) {
+  const cell = (value) => {
+    let text = String(value ?? "");
+    if (/^[=+\-@]/.test(text)) text = `'${text}`; // stop spreadsheet formulas
+    return `"${text.replace(/"/g, '""')}"`;
+  };
+  const lines = [
+    ["Name", "Category", "Unit", "Price (BDT)", "Stock", "Status"],
+    ...rows.map((p) => [
+      p.name,
+      p.category,
+      p.size,
+      p.price,
+      p.stock,
+      STATUS_OPTIONS[getStatus(p)].label,
+    ]),
+  ];
+  const csv =
+    "\uFEFF" + lines.map((line) => line.map(cell).join(",")).join("\r\n");
+  const url = URL.createObjectURL(
+    new Blob([csv], { type: "text/csv;charset=utf-8" }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${shopName}-inventory.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+const pageSx = {
+  maxWidth: 1280,
+  mx: "auto",
+  px: { xs: 2, md: "40px" },
+  pt: "36px",
+  pb: "40px",
+};
+const titleSx = {
+  fontSize: 32,
+  fontWeight: 700,
+  lineHeight: "45px",
+  color: "primary.main",
+};
+
+function ShopInventory({ shop, initialProducts }) {
+  const createShopProduct = useCreateShopProduct(shop.id);
+  const updateShopProduct = useUpdateShopProduct(shop.id);
   const [selected, setSelected] = useState(() => new Set());
   // "session" changes on every open, so the dialog starts from the saved values.
   const [editor, setEditor] = useState({ id: null, open: false, session: 0 });
   const [savedId, setSavedId] = useState(null);
+  const [adder, setAdder] = useState({ open: false, session: 0 });
+  const openAdder = () =>
+    setAdder((c) => ({ open: true, session: c.session + 1 }));
+  const closeAdder = () => setAdder((c) => ({ ...c, open: false }));
   const openEditor = (id) =>
     setEditor((c) => ({ id, open: true, session: c.session + 1 }));
   const closeEditor = () => setEditor((c) => ({ ...c, open: false }));
+
+  const products = initialProducts.map(toProduct);
+  const categories = [...new Set(products.map((p) => p.category))];
 
   // Filters live in the URL, as on the Products page.
   const [searchParams, setSearchParams] = useSearchParams();
   const categoryParam = searchParams.get("category");
   const statusParam = searchParams.get("status") ?? "";
-  const category = CATEGORIES.includes(categoryParam) ? categoryParam : "";
+  const category = categories.includes(categoryParam) ? categoryParam : "";
   const status = Object.hasOwn(STATUS_OPTIONS, statusParam) ? statusParam : "";
 
   const setFilter = (key, value) =>
@@ -802,14 +1062,15 @@ export default function InventoryPricing() {
   const items = products.filter(
     (p) =>
       (!category || p.category === category) &&
-      (!status || getStatus(p.stock) === status),
+      (!status || getStatus(p) === status),
   );
   const allSelected =
     items.length > 0 && items.every((p) => selected.has(p.id));
   const someSelected = !allSelected && items.some((p) => selected.has(p.id));
   const editing = products.find((p) => p.id === editor.id);
-  const count = (key) =>
-    products.filter((p) => getStatus(p.stock) === key).length;
+  const count = (key) => products.filter((p) => getStatus(p) === key).length;
+  const exportRows =
+    selected.size > 0 ? products.filter((p) => selected.has(p.id)) : items;
   const pad = (n) => String(n).padStart(2, "0");
 
   const toggleProduct = (id) =>
@@ -827,12 +1088,35 @@ export default function InventoryPricing() {
       return next;
     });
 
-  const saveProduct = (id, changes) => {
-    setProducts((current) =>
-      current.map((p) => (p.id === id ? { ...p, ...changes } : p)),
-    );
+  const saveProduct = async (id, changes) => {
+    await updateShopProduct.mutateAsync({
+      id,
+      price: changes.price,
+      stockQuantity: changes.stock,
+    });
     setSavedId(id);
     closeEditor();
+  };
+
+  const addProduct = async (details) => {
+    const created = await createShopProduct.mutateAsync({
+      productId: details.productId,
+      name: details.name,
+      categoryId: details.categoryId,
+      unitValue: details.unitValue,
+      unit: details.unit,
+      price: details.price,
+      stockQuantity: details.stock,
+    });
+    // Clear the filters (keeping storeId) so the new product is visible.
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete("category");
+      next.delete("status");
+      return next;
+    });
+    setSavedId(created.id);
+    closeAdder();
   };
 
   return (
@@ -865,7 +1149,7 @@ export default function InventoryPricing() {
                 color: "primary.main",
               }}
             >
-              Karim General Store
+              {shop.name}
             </Typography>
             <Typography
               sx={{ mt: "6px", fontSize: 14, color: "text.secondary" }}
@@ -875,12 +1159,18 @@ export default function InventoryPricing() {
             </Typography>
           </Box>
           <Box sx={{ display: "flex", gap: "12px" }}>
-            <Button variant="outlined" sx={outlinedSx}>
+            <Button
+              variant="outlined"
+              sx={outlinedSx}
+              disabled={exportRows.length === 0}
+              onClick={() => exportCsv(shop.name, exportRows)}
+            >
               Export CSV
             </Button>
             <Button
               variant="contained"
               startIcon={<AddRoundedIcon />}
+              onClick={openAdder}
               sx={buttonSx}
             >
               Add Product
@@ -900,19 +1190,15 @@ export default function InventoryPricing() {
             },
           }}
         >
-          <StatCard
-            value={formatPrice(45200)}
-            label="Monthly revenue"
-            accent={colors.plum}
-          />
-          <StatCard value="1250" label="Store views" accent="#1F5A8A" />
+          <StatCard value="—" label="Monthly revenue" accent={colors.plum} />
+          <StatCard value="—" label="Store views" accent="#1F5A8A" />
           <StatCard
             value={pad(products.length)}
             label="Total products"
             accent="divider"
           />
           <StatCard
-            value={pad(count("in_stock"))}
+            value={pad(count("in_stock") + count("low_stock"))}
             label="In stock"
             accent={designColors.inStockText}
           />
@@ -977,7 +1263,7 @@ export default function InventoryPricing() {
                 label="Filter by category"
                 value={category}
                 allLabel="All Categories"
-                options={CATEGORIES.map((c) => [c, c])}
+                options={categories.map((c) => [c, c])}
                 onChange={(value) => setFilter("category", value)}
               />
               <FilterSelect
@@ -1026,7 +1312,9 @@ export default function InventoryPricing() {
               <Typography
                 sx={{ py: 8, textAlign: "center", color: "text.secondary" }}
               >
-                No products match these filters.
+                {products.length === 0
+                  ? "No products have been listed for this store yet."
+                  : "No products match these filters."}
               </Typography>
             )}
           </Box>
@@ -1050,6 +1338,107 @@ export default function InventoryPricing() {
           onSave={saveProduct}
         />
       )}
+      <AddProductDialog
+        key={`add-${adder.session}`}
+        open={adder.open}
+        onClose={closeAdder}
+        onAdd={addProduct}
+      />
     </Box>
+  );
+}
+
+function InventoryStatus({
+  title = "Inventory & Pricing",
+  message,
+  loading,
+  error,
+}) {
+  return (
+    <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
+      <Box sx={pageSx}>
+        <Typography component="h1" sx={titleSx}>
+          {title}
+        </Typography>
+        <Box
+          sx={{
+            ...panelSx,
+            mt: "24px",
+            py: 10,
+            px: 2,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: "12px",
+          }}
+        >
+          {loading && <CircularProgress size={28} aria-label="Loading" />}
+          <Typography
+            role={error ? "alert" : undefined}
+            sx={{
+              textAlign: "center",
+              fontSize: 14,
+              color: error ? "error.main" : "text.secondary",
+            }}
+          >
+            {message}
+          </Typography>
+        </Box>
+      </Box>
+    </Box>
+  );
+}
+
+export default function InventoryPricing() {
+  const shops = useSellerShop();
+  const shop = shops.selectedShop;
+  const canManage = Boolean(shop?.id && shop.isVerified);
+  const products = useGetShopProducts(shop?.id, { enabled: canManage });
+
+  if (shops.isLoading)
+    return <InventoryStatus message="Loading your stores..." loading />;
+  if (shops.isError)
+    return (
+      <InventoryStatus
+        message={shops.error?.message || "Could not load your stores."}
+        error
+      />
+    );
+  if (!shop)
+    return (
+      <InventoryStatus message="You haven’t registered a store yet. Register a new store to start managing inventory." />
+    );
+  if (!shop.isVerified) {
+    return (
+      <InventoryStatus
+        title={shop.name}
+        message="This store is not verified yet. Please contact the admin to enable inventory management."
+      />
+    );
+  }
+  if (products.isLoading)
+    return (
+      <InventoryStatus
+        title={shop.name}
+        message="Loading shop products..."
+        loading
+      />
+    );
+  if (products.isError) {
+    return (
+      <InventoryStatus
+        title={shop.name}
+        message={products.error?.message || "Could not load shop products."}
+        error
+      />
+    );
+  }
+
+  return (
+    <ShopInventory
+      key={shop.id}
+      shop={shop}
+      initialProducts={products.data ?? []}
+    />
   );
 }

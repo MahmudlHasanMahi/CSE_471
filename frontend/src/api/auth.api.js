@@ -14,9 +14,12 @@ async function loginRequest({ email, password }) {
   }
 }
 
-async function registerRequest({ name, email, password }) {
+async function registerRequest({ name, email, password, role, shop }) {
   try {
-    const { data } = await authApi.post("/register", { name, email, password });
+    const payload = { name, email, password };
+    if (role) payload.role = role;
+    if (shop) payload.shop = shop;
+    const { data } = await authApi.post("/register", payload);
     return data;
   } catch (err) {
     throw new Error(

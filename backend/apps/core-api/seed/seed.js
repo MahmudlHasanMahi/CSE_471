@@ -6,6 +6,7 @@ const { PrismaClient } = require('../generated/client');
 const CATEGORY_SEEDS = require('./category-seeds');
 const PRODUCT_SEEDS = require('./product-seeds');
 const SHOP_SEEDS = require('./shop-seeds');
+const SHOP_PRODUCT_SEEDS = require('./shop-product-seeds');
 
 async function seedCategories(prisma) {
   const categories = await Promise.all(
@@ -98,6 +99,74 @@ async function seedShops(prisma) {
   return { created, updated };
 }
 
+async function seedShopProducts(prisma) {
+  const [shops, products] = await Promise.all([
+    prisma.shop.findMany({
+      select: { id: true, name: true, ownerId: true },
+    }),
+    prisma.product.findMany({
+      select: { id: true, name: true },
+    }),
+  ]);
+
+  const shopByName = new Map(shops.map((shop) => [shop.name, shop]));
+  const productByName = new Map(
+    products.map((product) => [product.name, product]),
+  );
+
+  let created = 0;
+  let updated = 0;
+  let skipped = 0;
+
+  for (const seed of SHOP_PRODUCT_SEEDS) {
+    const shop = shopByName.get(seed.shopName);
+    const product = productByName.get(seed.productName);
+
+    if (!shop || !product) {
+      skipped += 1;
+      continue;
+    }
+
+    const data = {
+      price: seed.price,
+      inStock: seed.availability !== 'out_of_stock',
+      stockQty: seed.stockQuantity ?? null,
+      updatedAt: new Date(
+        Date.now() - (seed.daysAgo ?? 0) * 24 * 60 * 60 * 1000,
+      ),
+    };
+
+    const existing = await prisma.shopProductTemp.findUnique({
+      where: {
+        shopId_productId: {
+          shopId: shop.id,
+          productId: product.id,
+        },
+      },
+      select: { id: true },
+    });
+
+    if (existing) {
+      await prisma.shopProductTemp.update({
+        where: { id: existing.id },
+        data,
+      });
+      updated += 1;
+    } else {
+      await prisma.shopProductTemp.create({
+        data: {
+          shopId: shop.id,
+          productId: product.id,
+          ...data,
+        },
+      });
+      created += 1;
+    }
+  }
+
+  return { created, updated, skipped };
+}
+
 async function main() {
   const prisma = new PrismaClient();
 
@@ -113,6 +182,11 @@ async function main() {
     const shops = await seedShops(prisma);
     console.log(
       `Seeded ${SHOP_SEEDS.length} shops (${shops.created} created, ${shops.updated} updated)`,
+    );
+
+    const listings = await seedShopProducts(prisma);
+    console.log(
+      `Seeded ${SHOP_PRODUCT_SEEDS.length} shop products (${listings.created} created, ${listings.updated} updated${listings.skipped ? `, ${listings.skipped} skipped` : ''})`,
     );
   } finally {
     await prisma.$disconnect();

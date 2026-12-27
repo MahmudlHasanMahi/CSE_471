@@ -4,7 +4,8 @@ import PostDiscussion from "../components/community/PostDiscussion";
 import CommunityProfile from "../components/community/CommunityProfile";
 import Products from "../components/Products";
 import InventoryPricing from "../pages/Seller/InventoryPricing";
-import SellerPlaceholder from "../pages/Seller/SellerPlaceholder";
+import MyStores from "../components/Mystores";
+import RegisterStore from "../components/RegisterStore";
 const sellerRoutes = [
   {
     path: "/seller",
@@ -14,21 +15,11 @@ const sellerRoutes = [
       { path: "inventory-pricing", element: <InventoryPricing /> },
       {
         path: "my-stores",
-        element: (
-          <SellerPlaceholder
-            title="My Stores"
-            description="Manage the shops registered under your seller account."
-          />
-        ),
+        element: <MyStores />,
       },
       {
         path: "register-store",
-        element: (
-          <SellerPlaceholder
-            title="Register New Store"
-            description="Add another shop to your seller account."
-          />
-        ),
+        element: <RegisterStore />,
       },
       { path: "posts/:postId", element: <PostDiscussion /> },
       { path: "profile", element: <CommunityProfile /> },

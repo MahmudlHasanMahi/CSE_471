@@ -79,6 +79,8 @@ model Shop {
   ownerId      String?  @map("owner_id") @db.Uuid
   createdById  String?  @map("created_by_id") @db.Uuid
   name         String
+  phone        String?
+  category     String?
   shopType     String   @map("shop_type")
   location     String
   address      String?
@@ -102,10 +104,14 @@ model Shop {
   @@map("shops")
 }
 
+// Latest listing per shop and product.
+// inStock + stockQty track availability; stockQty null means quantity not tracked.
+// price is the seller's listing price; falls back to products.source_price when unset.
 model ShopProductTemp {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   shopId    String   @map("shop_id") @db.Uuid
   productId String   @map("product_id") @db.Uuid
+  price     Decimal? @db.Decimal(10, 2)
   inStock   Boolean  @default(true) @map("in_stock")
   stockQty  Decimal? @map("stock_qty") @db.Decimal(10, 3)
   updatedAt DateTime @updatedAt @map("updated_at")

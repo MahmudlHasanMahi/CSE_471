@@ -274,7 +274,7 @@ const NumberField = ({
 };
 
 // Package size = a number + a unit picked from a list (e.g. "500" + "g")
-const UnitField = ({ value, unit, onValueChange, onUnitChange }) => (
+export const UnitField = ({ value, unit, onValueChange, onUnitChange }) => (
   <Box sx={{ display: "grid", gridTemplateColumns: "1fr 120px", gap: 1 }}>
     <TextField
       value={value}
@@ -635,7 +635,7 @@ const ReceiptCard = ({ onExtracted }) => {
 // shows matching catalog products, and also lets the user keep a custom name
 // for a product that isn't in the system yet.
 // Server response shape: { results: [{ id, label }] }
-const ProductNameField = ({
+export const ProductNameField = ({
   value, // current product name (catalog label or custom text)
   productId, // selected product id, empty for a new/custom product
   onSelect, // called with { id, label } or null
