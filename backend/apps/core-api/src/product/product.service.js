@@ -205,6 +205,70 @@ export class ProductService {
     return product;
   }
 
+  // Shops that currently list one product, in-stock and cheapest first.
+  async findShops(id) {
+    if (!UUID_PATTERN.test(id)) {
+      throw new BadRequestException('A valid product id is required');
+    }
+
+    const product = await this.prisma.product.findUnique({
+      where: { id },
+      select: { id: true, sourcePrice: true },
+    });
+    if (!product) throw new NotFoundException(`Product ${id} not found`);
+
+    const sourcePrice = Number(product.sourcePrice);
+    const listings = await this.prisma.shopProduct.findMany({
+      where: {
+        productId: id,
+        shop: { status: { notIn: ['closed', 'hidden'] } },
+      },
+      select: {
+        price: true,
+        inStock: true,
+        stockQty: true,
+        updatedAt: true,
+        shop: {
+          select: {
+            id: true,
+            name: true,
+            shopType: true,
+            status: true,
+            isVerified: true,
+            location: true,
+            address: true,
+            phone: true,
+            category: true,
+          },
+        },
+      },
+    });
+
+    return listings
+      .map(({ price, inStock, stockQty, updatedAt, shop }) => ({
+        id: shop.id,
+        name: shop.name,
+        shopType: shop.shopType,
+        status: shop.status,
+        isVerified: shop.isVerified,
+        location: shop.location,
+        address: shop.address,
+        phone: shop.phone,
+        category: shop.category,
+        price: price == null ? sourcePrice : Number(price),
+        sourcePrice,
+        inStock,
+        stockQty: stockQty == null ? null : Number(stockQty),
+        lastUpdatedAt: updatedAt,
+      }))
+      .sort(
+        (a, b) =>
+          Number(b.inStock) - Number(a.inStock) ||
+          a.price - b.price ||
+          a.name.localeCompare(b.name),
+      );
+  }
+
   // Top-level categories with product counts, including direct subcategories
   // (the same scope as the categoryId filter in list()).
   async listCategories() {

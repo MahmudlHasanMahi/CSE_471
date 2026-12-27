@@ -3,12 +3,15 @@ import { Link as RouterLink, useParams } from "react-router-dom";
 import { Alert, Box, Button, Link, Skeleton, TextField, Typography } from "@mui/material";
 import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
 import MyLocationIcon from "@mui/icons-material/MyLocation";
+import LocationOnOutlinedIcon from "@mui/icons-material/LocationOnOutlined";
+import StorefrontOutlinedIcon from "@mui/icons-material/StorefrontOutlined";
 import ShoppingCartOutlinedIcon from "@mui/icons-material/ShoppingCartOutlined";
+import VerifiedOutlinedIcon from "@mui/icons-material/VerifiedOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import { colors } from "../../../theme";
-import { useProduct } from "../../api/product.api";
+import { useProduct, useProductShops } from "../../api/product.api";
 import { useNearbyShops } from "../../api/shop.api";
-import { designColors, priceLabel } from "./format";
+import { designColors, formatPrice, priceLabel } from "./format";
 
 const cardSx = {
   bgcolor: "background.paper",
@@ -50,6 +53,102 @@ function ShopRow({ shop }) {
           {stock}
         </Box>
       </Box>
+    </Box>
+  );
+}
+
+function ProductShopCard({ shop }) {
+  const { name, location, address, isVerified, price, inStock, stockQty } = shop;
+  const stock = !inStock ? "Out of stock" : stockQty != null ? `${stockQty} in stock` : "In stock";
+
+  return (
+    <Box
+      component="article"
+      sx={{
+        ...cardSx,
+        p: "14px 18px",
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: "12px",
+      }}
+    >
+      <Box sx={{ minWidth: 0 }}>
+        <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "6px" }}>
+          <Typography component="h3" sx={{ fontSize: 15, fontWeight: 600, overflowWrap: "anywhere" }}>
+            {name}
+          </Typography>
+          {isVerified && (
+            <VerifiedOutlinedIcon titleAccess="Verified shop" sx={{ fontSize: 16, color: designColors.inStockText }} />
+          )}
+        </Box>
+        <Typography sx={{ ...muted, mt: "3px", display: "flex", alignItems: "flex-start", gap: "4px" }}>
+          <LocationOnOutlinedIcon sx={{ fontSize: 14, mt: "1px", flexShrink: 0 }} />
+          <span>{[location, address].filter(Boolean).join(" · ")}</span>
+        </Typography>
+      </Box>
+      <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "10px", ml: "auto" }}>
+        <Typography sx={{ fontSize: 18, fontWeight: 600 }}>{formatPrice(price)}</Typography>
+        <Box
+          component="span"
+          sx={{
+            display: "inline-block",
+            px: "10px",
+            py: "3px",
+            borderRadius: "20px",
+            fontSize: 12,
+            fontWeight: 500,
+            bgcolor: inStock ? designColors.inStockBg : designColors.outBg,
+            color: inStock ? designColors.inStockText : designColors.outText,
+          }}
+        >
+          {stock}
+        </Box>
+      </Box>
+    </Box>
+  );
+}
+
+function ProductShopList({ productId }) {
+  const shops = useProductShops(productId);
+  const results = shops.data ?? [];
+  const available = results.filter((shop) => shop.inStock).length;
+
+  return (
+    <Box component="section" sx={{ display: "flex", flexDirection: "column", gap: "14px", mt: "32px" }}>
+      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "10px" }}>
+        <Typography component="h2" sx={{ fontSize: 22, fontWeight: 600 }}>
+          Available at these shops
+        </Typography>
+        {shops.isSuccess && (
+          <Typography sx={muted}>
+            {results.length
+              ? `${available} of ${results.length} ${results.length === 1 ? "shop" : "shops"} in stock`
+              : "No listings yet"}
+          </Typography>
+        )}
+      </Box>
+
+      {shops.isError && (
+        <Alert severity="error" action={<Button onClick={() => shops.refetch()}>Retry</Button>}>
+          {shops.error.message}
+        </Alert>
+      )}
+      {shops.isLoading && <Skeleton variant="rounded" height={112} />}
+      {shops.isSuccess && results.length === 0 && (
+        <Box sx={{ ...cardSx, display: "flex", alignItems: "center", gap: "10px", color: "text.secondary" }}>
+          <StorefrontOutlinedIcon />
+          <Typography sx={{ fontSize: 14 }}>No shops have listed this product yet.</Typography>
+        </Box>
+      )}
+      {shops.isSuccess && results.length > 0 && (
+        <Box sx={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+          {results.map((shop) => (
+            <ProductShopCard key={shop.id} shop={shop} />
+          ))}
+        </Box>
+      )}
     </Box>
   );
 }
@@ -205,6 +304,7 @@ export default function ProductPage() {
                 </Box>
               </Box>
             </Box>
+            <ProductShopList productId={productId} />
             <ShopFinder key={productId} productId={productId} />
           </>
         )}

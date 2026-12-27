@@ -136,7 +136,7 @@ async function seedShopProducts(prisma) {
       ),
     };
 
-    const existing = await prisma.shopProductTemp.findUnique({
+    const existing = await prisma.shopProduct.findUnique({
       where: {
         shopId_productId: {
           shopId: shop.id,
@@ -147,13 +147,13 @@ async function seedShopProducts(prisma) {
     });
 
     if (existing) {
-      await prisma.shopProductTemp.update({
+      await prisma.shopProduct.update({
         where: { id: existing.id },
         data,
       });
       updated += 1;
     } else {
-      await prisma.shopProductTemp.create({
+      await prisma.shopProduct.create({
         data: {
           shopId: shop.id,
           productId: product.id,

@@ -64,7 +64,7 @@ model Product {
   updatedAt   DateTime @updatedAt @map("updated_at")
 
   category  Category   @relation(fields: [categoryId], references: [id])
-  shopProducts ShopProductTemp[]
+  shopProducts ShopProduct[]
   comPosts  ComPost[]
   comments  Comment[]
   postItems PostItem[]
@@ -94,7 +94,7 @@ model Shop {
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   createdBy Profile?  @relation("ShopCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  shopProducts ShopProductTemp[]
+  shopProducts ShopProduct[]
   posts     Post[]
   comPosts  ComPost[]
   comments  Comment[]
@@ -107,7 +107,7 @@ model Shop {
 // Latest listing per shop and product.
 // inStock + stockQty track availability; stockQty null means quantity not tracked.
 // price is the seller's listing price; falls back to products.source_price when unset.
-model ShopProductTemp {
+model ShopProduct {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   shopId    String   @map("shop_id") @db.Uuid
   productId String   @map("product_id") @db.Uuid

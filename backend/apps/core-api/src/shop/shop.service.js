@@ -30,7 +30,7 @@ const SHOP_PRODUCT_INCLUDE = {
   },
 };
 
-// Seller inventory view over Ray's ShopProductTemp table.
+// Seller inventory view over the ShopProduct table.
 function serializeShopProduct(row) {
   const stockQuantity = row.stockQty == null ? null : Number(row.stockQty);
   const sourcePrice = Number(row.product.sourcePrice);
@@ -201,7 +201,7 @@ export class ShopService {
   }
 
   async addProductDetails(shops, productId) {
-    const listings = await this.prisma.shopProductTemp.findMany({
+    const listings = await this.prisma.shopProduct.findMany({
       where: { productId, shopId: { in: shops.map((shop) => shop.id) } },
       include: { product: { select: { sourcePrice: true } } },
     });
@@ -291,7 +291,7 @@ export class ShopService {
       throw new ForbiddenException('You can only manage your own shops');
     }
 
-    const rows = await this.prisma.shopProductTemp.findMany({
+    const rows = await this.prisma.shopProduct.findMany({
       where: { shopId },
       include: SHOP_PRODUCT_INCLUDE,
     });
@@ -406,7 +406,7 @@ export class ShopService {
           }
         }
 
-        const existing = await tx.shopProductTemp.findUnique({
+        const existing = await tx.shopProduct.findUnique({
           where: {
             shopId_productId: { shopId, productId: product.id },
           },
@@ -418,7 +418,7 @@ export class ShopService {
           );
         }
 
-        return tx.shopProductTemp.create({
+        return tx.shopProduct.create({
           data: {
             shopId,
             productId: product.id,
@@ -467,7 +467,7 @@ export class ShopService {
       throw new ForbiddenException('You can only manage your own shops');
     }
 
-    const existing = await this.prisma.shopProductTemp.findFirst({
+    const existing = await this.prisma.shopProduct.findFirst({
       where: { id: listingId, shopId },
       select: { id: true },
     });
@@ -493,7 +493,7 @@ export class ShopService {
       throw new BadRequestException('Price or stock quantity is required');
     }
 
-    const updated = await this.prisma.shopProductTemp.update({
+    const updated = await this.prisma.shopProduct.update({
       where: { id: existing.id },
       data,
       include: SHOP_PRODUCT_INCLUDE,
@@ -504,8 +504,7 @@ export class ShopService {
 
   // All products listed in one shop, including out-of-stock ones.
   // With productId: only that product, or [] if the shop doesn't list it.
-  // Reads the temporary ShopProductTemp table: when the real table arrives,
-  // change the query here and keep the returned shape the same.
+  // Reads ShopProduct (mapped to shop_products).
   async findProducts(shopId, productId) {
     if (!UUID_PATTERN.test(shopId)) {
       throw new BadRequestException('A valid shop id is required');
@@ -521,7 +520,7 @@ export class ShopService {
     });
     if (!shop) throw new NotFoundException(`Shop ${shopId} not found`);
 
-    const listings = await this.prisma.shopProductTemp.findMany({
+    const listings = await this.prisma.shopProduct.findMany({
       where: { shopId, ...(productId !== undefined ? { productId } : {}) },
       include: { product: { include: { category: true } } },
       orderBy: { product: { name: 'asc' } },

@@ -52,6 +52,19 @@ export function useProduct(id) {
   });
 }
 
+export function useProductShops(id) {
+  return useQuery({
+    queryKey: ["product-shops", id],
+    queryFn: () =>
+      getFromCore(
+        `/products/${encodeURIComponent(id)}/shops`,
+        undefined,
+        "Unable to load shops for this product.",
+      ),
+    enabled: Boolean(id),
+  });
+}
+
 // Sidebar categories: { items: [{ id, name, count }], total }
 export function useCategories() {
   return useQuery({
