@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import { Box, IconButton, InputBase, Link, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
@@ -5,13 +6,31 @@ import RemoveIcon from "@mui/icons-material/Remove";
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
 import { colors } from "../../../theme";
-import { useRemoveFromCart } from "../../api/cart.api";
+import { useRemoveFromCart, useUpdateQuantity } from "../../api/cart.api";
 import { useProductPriceRange } from "../../api/product.api";
 import { priceLabel } from "../products/format";
 
-export default function CartProductCard({ cartId, product, quantity, onQuantityChange }) {
+export default function CartProductCard({ cartId, product }) {
   const priceRange = useProductPriceRange(product.id);
   const removeFromCart = useRemoveFromCart();
+  const updateQuantity = useUpdateQuantity();
+  const [quantity, setQuantity] = useState(product.quantity);
+
+  // Sync the input whenever the server value updates
+  useEffect(() => {
+    setQuantity(product.quantity);
+  }, [product.quantity]);
+
+  const saveQuantity = (next) => {
+    const value = Math.max(1, Number(next) || 1); // empty or 0 goes back to 1
+    setQuantity(value);
+    if (value !== product.quantity) {
+      updateQuantity.mutate(
+        { cartId, productId: product.id, quantity: value },
+        { onError: () => setQuantity(product.quantity) },
+      );
+    }
+  };
 
   return (
     <Box
@@ -63,6 +82,11 @@ export default function CartProductCard({ cartId, product, quantity, onQuantityC
           {/* source price until (or unless) the range loads */}
           {priceLabel(priceRange.data ?? { price: product.sourcePrice })}
         </Typography>
+        {updateQuantity.isError && (
+          <Typography color="error" sx={{ fontSize: 12 }}>
+            {updateQuantity.error.message}
+          </Typography>
+        )}
         {removeFromCart.isError && (
           <Typography color="error" sx={{ fontSize: 12 }}>
             {removeFromCart.error.message}
@@ -75,8 +99,8 @@ export default function CartProductCard({ cartId, product, quantity, onQuantityC
         <IconButton
           size="small"
           aria-label="Decrease quantity"
-          onClick={() => onQuantityChange(quantity - 1)}
-          disabled={quantity <= 1}
+          onClick={() => saveQuantity(quantity - 1)}
+          disabled={quantity <= 1 || updateQuantity.isPending}
         >
           <RemoveIcon fontSize="small" />
         </IconButton>
@@ -85,16 +109,22 @@ export default function CartProductCard({ cartId, product, quantity, onQuantityC
           onChange={(e) => {
             const digits = e.target.value.replace(/\D/g, ""); // keep numbers only
             // allow an empty box while typing
-            onQuantityChange(digits === "" ? "" : Number(digits));
+            setQuantity(digits === "" ? "" : Number(digits));
           }}
-          // leaving the box empty or at 0 goes back to 1
-          onBlur={() => !quantity && onQuantityChange(1)}
+          // save when leaving the box or pressing Enter
+          onBlur={() => saveQuantity(quantity)}
+          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
           slotProps={{
             input: { "aria-label": "Quantity", inputMode: "numeric", maxLength: 3, style: { textAlign: "center" } },
           }}
           sx={{ width: 48, border: 1, borderColor: "divider", borderRadius: "6px", fontWeight: 600 }}
         />
-        <IconButton size="small" aria-label="Increase quantity" onClick={() => onQuantityChange(Number(quantity) + 1)}>
+        <IconButton
+          size="small"
+          aria-label="Increase quantity"
+          onClick={() => saveQuantity(Number(quantity) + 1)}
+          disabled={updateQuantity.isPending}
+        >
           <AddIcon fontSize="small" />
         </IconButton>
       </Box>

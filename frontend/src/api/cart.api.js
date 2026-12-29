@@ -59,6 +59,13 @@ async function deleteProduct({ cartId, productId }) {
   );
 }
 
+async function updateProductQuantity({ cartId, productId, quantity }) {
+  return request(
+    () => coreApi.patch(`/carts/${cartId}/products/${productId}`, { quantity }),
+    "Unable to update product quantity.",
+  );
+}
+
 // Hooks (call these from frontend)
 
 export function useListCarts() {
@@ -98,4 +105,8 @@ export function useAddToCart() {
 
 export function useRemoveFromCart() {
   return useCartMutation(deleteProduct);
+}
+
+export function useUpdateQuantity() {
+  return useCartMutation(updateProductQuantity);
 }

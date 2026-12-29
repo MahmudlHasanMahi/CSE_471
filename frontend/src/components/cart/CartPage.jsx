@@ -43,7 +43,6 @@ export default function CartPage() {
   const [form, setForm] = useState({ lat: "", lng: "", km: "5" }); // what is typed
   const [search, setSearch] = useState(null); // what was submitted
   const [selected, setSelected] = useState({}); // { productId: shop }
-  const [quantities, setQuantities] = useState({}); // { productId: number }, 1 if missing
   const [locationError, setLocationError] = useState("");
 
   const lat = Number(form.lat);
@@ -90,11 +89,10 @@ export default function CartPage() {
   if (!cart) return <Alert severity="warning" sx={{ m: 4 }}>Cart not found.</Alert>;
 
   // total of the selected shops, counting only products still in the cart
-  const quantityOf = (productId) => quantities[productId] ?? 1;
   const chosen = cart.products.filter((p) => selected[p.id]);
   const total = {
-    minPrice: chosen.reduce((sum, p) => sum + selected[p.id].minPrice * quantityOf(p.id), 0),
-    maxPrice: chosen.reduce((sum, p) => sum + selected[p.id].maxPrice * quantityOf(p.id), 0),
+    minPrice: chosen.reduce((sum, p) => sum + selected[p.id].minPrice * p.quantity, 0),
+    maxPrice: chosen.reduce((sum, p) => sum + selected[p.id].maxPrice * p.quantity, 0),
   };
   const mapUrl = buildMapsUrl(search, chosen.map((p) => selected[p.id])); // Google Map Url
 
@@ -124,12 +122,7 @@ export default function CartPage() {
       )}
       {cart.products.map((product) => (
         <Box key={product.id} sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-          <CartProductCard
-            cartId={cart.id}
-            product={product}
-            quantity={quantityOf(product.id)}
-            onQuantityChange={(value) => setQuantities({ ...quantities, [product.id]: value })}
-          />
+          <CartProductCard cartId={cart.id} product={product} />
           <CartShopList
             productId={product.id}
             lat={search?.lat}
@@ -161,7 +154,7 @@ export default function CartPage() {
           disabled={!mapUrl}
         >
           Show Map
-          <MapIcon/>
+          <MapIcon />
         </Button>
       </Box>
     </Box>

@@ -78,4 +78,15 @@ export class CartController {
       productId,
     });
   }
+
+  @Patch(':cartId/products/:productId')
+  @Bind(Req(), Param('cartId'), Param('productId'), Body())
+  updateQuantity(req, cartId, productId, body) {
+    return this.cartService.updateQuantity({
+      userId: req.user.sub,
+      cartId,
+      productId,
+      quantity: body.quantity,
+    });
+  }
 }

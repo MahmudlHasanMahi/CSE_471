@@ -6,6 +6,23 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 
+const CART_INCLUDE = {
+  cartProducts: {
+    include: { product: true },
+    orderBy: { createdAt: 'asc' },
+  },
+};
+
+function formatCart({ cartProducts, ...cart }) {
+  return {
+    ...cart,
+    products: cartProducts.map(({ product, quantity }) => ({
+      ...product,
+      quantity,
+    })),
+  };
+}
+
 @Injectable()
 @Dependencies(PrismaService)
 export class CartService {
@@ -27,7 +44,7 @@ export class CartService {
 
     const created = await this.prisma.cart.create({
       data: { userId: userId, name: name },
-    })
+    });
 
     this.logger.log(`Created Cart ${created.id}`);
     return created;
@@ -43,12 +60,12 @@ export class CartService {
     }
 
     const carts = await this.prisma.cart.findMany({
-      where: { userId: userId },
-      include: { products: true },
+      where: { userId },
+      include: CART_INCLUDE,
       orderBy: { createdAt: 'desc' },
-    })
+    });
 
-    return carts;
+    return carts.map(formatCart);
   }
 
   async renameCart({
@@ -75,7 +92,7 @@ export class CartService {
     const renamed = await this.prisma.cart.update({
       where: { id: cartId, userId: userId },
       data: { name: name },
-    })
+    });
 
     this.logger.log(`Renamed Cart ${cartId}`);
     return renamed;
@@ -98,7 +115,7 @@ export class CartService {
 
     const deleted = await this.prisma.cart.delete({
       where: { userId: userId, id: cartId },
-    })
+    });
 
     this.logger.log(`Deleted Cart ${cartId}`);
     return deleted;
@@ -128,13 +145,18 @@ export class CartService {
     const added = await this.prisma.cart.update({
       where: { userId: userId, id: cartId },
       data: {
-        products: { connect: {id: productId}}
+        cartProducts: {
+          connectOrCreate: {
+            where: { cartId_productId: { cartId, productId } },
+            create: { productId },
+          },
+        },
       },
-      include: { products: true },
-    })
+      include: CART_INCLUDE,
+    });
 
     this.logger.log(`Added product ${productId} to Cart ${cartId}`);
-    return added;
+    return formatCart(added);
   }
 
   async removeFromCart({
@@ -160,13 +182,28 @@ export class CartService {
 
     const removed = await this.prisma.cart.update({
       where: { userId: userId, id: cartId },
-      data: {
-        products: { disconnect: {id: productId}}
-      },
-      include: { products: true },
-    })
+      data: { cartProducts: { deleteMany: { productId } } },
+      include: CART_INCLUDE,
+    });
 
     this.logger.log(`Removed product ${productId} from Cart ${cartId}`);
-    return removed;
+    return formatCart(removed);
+  }
+
+  async updateQuantity({ userId, cartId, productId, quantity } = {}) {
+    if (!userId || !cartId || !productId) {
+      throw new BadRequestException('UserID, CartID and ProductID must be specified.');
+    }
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      throw new BadRequestException('Quantity must be a whole number, at least 1.');
+    }
+
+    return this.prisma.cartProduct.update({
+      where: {
+        cartId_productId: { cartId, productId },
+        cart: { userId },
+      },
+      data: { quantity },
+    });
   }
 }
