@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { Alert, Box, Button, Skeleton, TextField, Typography } from "@mui/material";
 import MyLocationIcon from "@mui/icons-material/MyLocation";
+import MapIcon from '@mui/icons-material/Map';
 import { useListCarts } from "../../api/cart.api";
 import { priceLabel } from "../products/format";
 import CartProductCard from "./CartProductCard";
@@ -14,6 +15,25 @@ const cardSx = {
   borderColor: "divider",
   borderRadius: "10px",
 };
+
+// builds google maps url
+function buildMapsUrl(origin, shops) {
+  if (!shops.length) return;
+
+  // Deduplicate (same shop picked for multiple products) and sort closest first
+  const stops = [...new Map(shops.map((s) => [s.id, s])).values()]
+    .sort((a, b) => a.distanceKm - b.distanceKm)
+    .map((s) => `${s.latitude},${s.longitude}`);
+
+  const params = new URLSearchParams({
+    api: "1",
+    origin: `${origin.lat},${origin.lng}`,
+    destination: stops.pop(),
+  });
+  if (stops.length) params.set("waypoints", stops.join("|"));
+
+  return `https://www.google.com/maps/dir/?${params}`;
+}
 
 export default function CartPage() {
   const { cartId } = useParams();
@@ -76,6 +96,7 @@ export default function CartPage() {
     minPrice: chosen.reduce((sum, p) => sum + selected[p.id].minPrice * quantityOf(p.id), 0),
     maxPrice: chosen.reduce((sum, p) => sum + selected[p.id].maxPrice * quantityOf(p.id), 0),
   };
+  const mapUrl = buildMapsUrl(search, chosen.map((p) => selected[p.id])); // Google Map Url
 
   return (
     <Box sx={{ maxWidth: 800, mx: "auto", px: 2, py: 4, display: "flex", flexDirection: "column", gap: 3 }}>
@@ -130,8 +151,17 @@ export default function CartPage() {
             {chosen.length ? priceLabel(total) : "Select shops to see the total"}
           </Typography>
         </Box>
-        <Button variant="contained" color="secondary">
+        <Button
+          variant="contained"
+          color="secondary"
+          component="a"
+          href={mapUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          disabled={!mapUrl}
+        >
           Show Map
+          <MapIcon/>
         </Button>
       </Box>
     </Box>
