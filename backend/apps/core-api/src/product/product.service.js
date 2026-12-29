@@ -233,7 +233,11 @@ export class ProductService {
     const listings = await this.prisma.shopProduct.findMany({
       where: {
         productId: id,
-        shop: { status: { notIn: ['closed', 'hidden'] } },
+        isActive: true,
+        shop: {
+          isActive: true,
+          status: { notIn: ['closed', 'hidden'] },
+        },
       },
       select: {
         price: true,
