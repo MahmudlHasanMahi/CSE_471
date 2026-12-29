@@ -4,9 +4,12 @@ import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
 import { colors } from "../../../theme";
 import { designColors, priceLabel } from "./format";
+import { useState } from "react";
+import AddToCart from "./AddToCart";
 
 export default function ProductCard({ product }) {
   const { name, imageUrl, unit, category, shopCount, inStock } = product;
+  const [isCartOpen, setIsCartOpen] = useState(false);
 
   return (
     <Box
@@ -132,6 +135,7 @@ export default function ProductCard({ product }) {
           <Button
             fullWidth
             endIcon={<ArrowForwardIcon />}
+            onClick={() => setIsCartOpen(true)}
             sx={{
               mt: "19px",
               height: 36,
@@ -148,6 +152,9 @@ export default function ProductCard({ product }) {
           </Button>
         </Box>
       </Box>
+      {isCartOpen && (
+        <AddToCart product={product} onClose={() => setIsCartOpen(false)} />
+      )}
     </Box>
   );
 }
