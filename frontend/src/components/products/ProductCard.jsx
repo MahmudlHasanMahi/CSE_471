@@ -6,10 +6,12 @@ import { colors } from "../../../theme";
 import { designColors, priceLabel } from "./format";
 import { useState } from "react";
 import AddToCart from "./AddToCart";
+import { useProductPriceRange } from "../../api/product.api";
 
 export default function ProductCard({ product }) {
   const { name, imageUrl, unit, category, shopCount, inStock } = product;
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const priceRange = useProductPriceRange(product.id);
 
   return (
     <Box
@@ -118,7 +120,7 @@ export default function ProductCard({ product }) {
               lineHeight: "32px",
             }}
           >
-            {priceLabel(product)}
+            {priceLabel(priceRange.data ?? product)}
           </Typography>
           <Typography
             sx={{

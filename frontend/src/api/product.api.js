@@ -65,6 +65,20 @@ export function useProductShops(id) {
   });
 }
 
+// { minPrice, maxPrice } from the 10 latest purchases across all shops
+export function useProductPriceRange(id) {
+  return useQuery({
+    queryKey: ["product-price-range", id],
+    queryFn: () =>
+      getFromCore(
+        `/products/${id}/price-range`,
+        undefined,
+        "Unable to load the price range.",
+      ),
+    enabled: Boolean(id),
+  });
+}
+
 // Sidebar categories: { items: [{ id, name, count }], total }
 export function useCategories() {
   return useQuery({

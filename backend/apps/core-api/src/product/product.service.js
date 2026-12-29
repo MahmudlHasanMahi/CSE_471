@@ -217,6 +217,39 @@ export class ProductService {
     return product;
   }
 
+  // Lowest and highest price from the 10 latest purchase posts, across all shops
+  async findPriceRange(id) {
+    if (!UUID_PATTERN.test(id)) {
+      throw new BadRequestException('A valid product id is required');
+    }
+
+    const product = await this.prisma.product.findUnique({
+      where: { id },
+      select: { sourcePrice: true },
+    });
+    if (!product) throw new NotFoundException(`Product ${id} not found`);
+
+    // 1. The 10 latest posts that contain this product
+    const posts = await this.prisma.post.findMany({
+      where: { items: { some: { productId: id } } },
+      orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+      take: 10,
+      select: {
+        items: { where: { productId: id }, select: { price: true } },
+      },
+    });
+
+    // 2. One flat list of this product's prices
+    const prices = posts.flatMap((post) =>
+      post.items.map((item) => Number(item.price)),
+    );
+
+    // 3. No purchases yet: use the source price
+    if (prices.length === 0) prices.push(Number(product.sourcePrice));
+
+    return { minPrice: Math.min(...prices), maxPrice: Math.max(...prices) };
+  }
+
   // Shops that currently list one product, in-stock and cheapest first.
   async findShops(id) {
     if (!UUID_PATTERN.test(id)) {

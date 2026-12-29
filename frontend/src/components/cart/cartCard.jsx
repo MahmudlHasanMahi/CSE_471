@@ -7,9 +7,30 @@ import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
 import { colors } from "../../../theme";
 import { useDeleteCart, useRenameCart } from "../../api/cart.api";
-import { formatPrice } from "../products/format";
+import { priceLabel } from "../products/format";
+import { useProductPriceRange } from "../../api/product.api";
 
 const PREVIEW_COUNT = 3; // how many products the card shows
+
+function PreviewRow({ product }) {
+  const priceRange = useProductPriceRange(product.id);
+
+  return (
+    <Box sx={{ display: "flex", justifyContent: "space-between", gap: 2, py: "6px" }}>
+      <Box sx={{ minWidth: 0 }}>
+        <Typography noWrap sx={{ fontSize: 14, fontWeight: 600 }}>
+          {product.name}
+        </Typography>
+        <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+          {[product.brand, product.unit].filter(Boolean).join(" · ")}
+        </Typography>
+      </Box>
+      <Typography sx={{ fontSize: 14 }}>
+        {priceLabel(priceRange.data ?? { price: product.sourcePrice })}
+      </Typography>
+    </Box>
+  );
+}
 
 export default function CartCard({ cart }) {
   const [isEditing, setIsEditing] = useState(false);
@@ -149,18 +170,7 @@ export default function CartCard({ cart }) {
       {/* Product preview, stacked vertically */}
       <Box sx={{ mt: 2, pt: 1, borderTop: 1, borderColor: "divider" }}>
         {previewProducts.map((product) => (
-          <Box key={product.id} sx={{ display: "flex", justifyContent: "space-between", gap: 2, py: "6px" }}>
-            <Box sx={{ minWidth: 0 }}>
-              <Typography noWrap sx={{ fontSize: 14, fontWeight: 600 }}>
-                {product.name}
-              </Typography>
-              <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-                {/* filter(Boolean) drops a missing brand */}
-                {[product.brand, product.unit].filter(Boolean).join(" · ")}
-              </Typography>
-            </Box>
-            <Typography sx={{ fontSize: 14 }}>{formatPrice(product.sourcePrice)}</Typography>
-          </Box>
+          <PreviewRow key={product.id} product={product} /> // key to tell list items apart
         ))}
 
         {cart.products.length === 0 && (
