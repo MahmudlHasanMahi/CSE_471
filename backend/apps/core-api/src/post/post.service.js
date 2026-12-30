@@ -2,20 +2,34 @@ import {
   BadRequestException,
   Dependencies,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProductService } from '../product/product.service';
 import { ShopService } from '../shop/shop.service';
+import { MailService } from '../watch/mail.service';
+import { WatchService } from '../watch/watch.service';
+
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 @Injectable()
-@Dependencies(PrismaService, ShopService, ProductService)
+@Dependencies(
+  PrismaService,
+  ShopService,
+  ProductService,
+  WatchService,
+  MailService,
+)
 export class PostService {
-  constructor(prisma, shopService, productService) {
+  logger = new Logger(PostService.name);
+
+  constructor(prisma, shopService, productService, watchService, mailService) {
     this.prisma = prisma;
     this.shopService = shopService;
     this.productService = productService;
+    this.watchService = watchService;
+    this.mailService = mailService;
   }
 
   findAll() {
@@ -60,8 +74,8 @@ export class PostService {
     const shop = await this.shopService.resolveShop(user, dto.shop);
 
     // new purchase post and shoplisting are done in one transaction
-    return this.prisma.$transaction(async (tx) => {
-      const post = await tx.post.create({
+    const post = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.post.create({
         data: {
           userId: user.sub,
           shopId: shop.id,
@@ -74,9 +88,19 @@ export class PostService {
         include: { items: true, shop: true },
       });
 
-      await this.addShopListings(tx, post);
-      return post;
+      await this.addShopListings(tx, created);
+      return created;
     });
+
+    // Run after the transaction commits without blocking the HTTP response
+    this.notifyMatchingWatches(post).catch((err) => {
+      this.logger.error(
+        `Failed to process watch alerts for post ${post.id}`,
+        err,
+      );
+    });
+
+    return post;
   }
 
   addShopListings(tx, post) {
@@ -91,6 +115,85 @@ export class PostService {
       })),
       skipDuplicates: true,
     });
+  }
+
+  // Checks each product in the saved post against active watches and emails matches
+  async notifyMatchingWatches(post) {
+    const latitude = post.shop?.latitude;
+    const longitude = post.shop?.longitude;
+    if (latitude == null || longitude == null) {
+      return;
+    }
+
+    // If a post lists the same product twice, check only its lowest price
+    // so subscribers don't receive duplicate emails for one post
+    const cheapestByProduct = new Map();
+    for (const item of post.items) {
+      if (!item.productId) continue;
+      const existing = cheapestByProduct.get(item.productId);
+      if (!existing || Number(item.price) < Number(existing.price)) {
+        cheapestByProduct.set(item.productId, item);
+      }
+    }
+
+    for (const item of cheapestByProduct.values()) {
+      try {
+        const matches = await this.watchService.findMatchingWatches({
+          productId: item.productId,
+          price: Number(item.price),
+          latitude,
+          longitude,
+        });
+
+        for (const watch of matches) {
+          // Don't alert the user about a purchase post they just created themselves
+          if (watch.userId === post.userId) continue;
+
+          try {
+            const email = await this.resolveUserEmail(watch.userId);
+            if (!email) continue;
+
+            await this.mailService.sendWatchAlert({
+              to: email,
+              userName: watch.user?.name,
+              productName: watch.product?.name ?? item.name,
+              postPrice: Number(item.price),
+              targetPrice: watch.price,
+              shopName: post.shop?.name,
+              distanceKm: watch.distanceFromShopKm,
+            });
+          } catch (err) {
+            // One failed email shouldn't stop alerts for other watchers
+            this.logger.error(
+              `Failed to send watch alert to user ${watch.userId} for product ${item.productId}`,
+              err,
+            );
+          }
+        }
+      } catch (err) {
+        this.logger.error(
+          `Failed to check watches for product ${item.productId} in post ${post.id}`,
+          err,
+        );
+      }
+    }
+  }
+
+// Reads the user's synced email directly from core-api's Profile table
+  async resolveUserEmail(userId) {
+    const profile = await this.prisma.profile.findUnique({
+      where: { id: userId },
+      select: { email: true },
+    });
+
+    if (!profile?.email) {
+      this.logger.warn(
+        `No email stored on profile for user ${userId} — skipped watch alert.`,
+      );
+      return null;
+    }
+
+    return profile.email;
   }
 
   async update(id, dto = {}) {
