@@ -21,11 +21,13 @@ import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import StorefrontOutlinedIcon from "@mui/icons-material/StorefrontOutlined";
 import SearchIcon from "@mui/icons-material/Search";
 import CloseIcon from "@mui/icons-material/Close";
+import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import { useGetProducts } from "../api/product.api";
 import { useProfile } from "../api/user.api";
 import { sectionRoot } from "../utils";
 import { Profile } from "./Profile";
+import { colors } from "../../theme";
 
 // Community/seller section routes are nested under /community or /seller
 // (see src/routes/communityRoutes.jsx and src/routes/sellerRoutes.jsx)
@@ -246,6 +248,22 @@ const Header = ({ urlSearch, onSearch, root }) => (
         </Box>
       </Box>
       <SearchBox key={urlSearch} urlSearch={urlSearch} onSearch={onSearch} />
+      <IconButton
+        component={NavLink}
+        to={`${root}/cart`}
+        aria-label="Cart"
+        sx={{
+          mr: 2,
+          width: 40,
+          height: 40,
+          borderRadius: "8px",
+          color: "primary.contrastText",
+          bgcolor: "primary.main",
+          "&:hover": { bgcolor: "primary.dark" },
+        }}
+      >
+        <ShoppingCartIcon sx={{ fontSize: 20 }} />
+      </IconButton>
       <Box
         component={NavLink}
         to={`${root}/profile`}

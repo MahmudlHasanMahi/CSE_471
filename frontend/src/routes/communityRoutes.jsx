@@ -6,6 +6,8 @@ import Availability from "../pages/availability/Availability";
 import CommunityFeed from "../components/community/CommunityFeed";
 import PostDiscussion from "../components/community/PostDiscussion";
 import CommunityProfile from "../components/community/CommunityProfile";
+import CartList from "../components/cart/cartList";
+import CartPage from "../components/cart/CartPage";
 
 const communityRoutes = [
   {
@@ -22,6 +24,8 @@ const communityRoutes = [
       { path: "products", element: <Products /> },
       { path: "products/:productId", element: <ProductPage /> },
       { path: "availability", element: <Availability /> },
+      { path: "cart", element: <CartList /> },
+      { path: "carts/:cartId", element: <CartPage /> },
     ],
   },
 ];

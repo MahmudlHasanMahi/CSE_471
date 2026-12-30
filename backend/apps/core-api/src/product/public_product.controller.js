@@ -30,4 +30,10 @@ export class PublicProductController {
   findOne(id) {
     return this.productService.findOne(id);
   }
+
+  @Get(':id/price-range')
+  @Bind(Param('id'))
+  findPriceRange(id) {
+    return this.productService.findPriceRange(id);
+  }
 }
