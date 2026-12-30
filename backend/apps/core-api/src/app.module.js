@@ -11,6 +11,7 @@ import { AvailabilityModule } from './availability/availability.module';
 import { UnitPricesModule } from './unit-prices/unit-prices.module';
 import { RoutesModule } from './routes/routes.module';
 import { CartModule } from './cart/cart.module';
+import { WatchModule } from './watch/watch.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { CartModule } from './cart/cart.module';
     UnitPricesModule,
     RoutesModule,
     CartModule,
+    WatchModule,
   ],
   controllers: [AppController],
   providers: [AppService],
