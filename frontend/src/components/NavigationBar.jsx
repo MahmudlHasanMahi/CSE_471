@@ -21,7 +21,7 @@ import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import StorefrontOutlinedIcon from "@mui/icons-material/StorefrontOutlined";
 import SearchIcon from "@mui/icons-material/Search";
 import CloseIcon from "@mui/icons-material/Close";
-import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
+import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import { useGetProducts } from "../api/product.api";
 import { useProfile } from "../api/user.api";
@@ -39,7 +39,6 @@ const NAV_ITEMS = [
   { label: "Route Planner", path: "route-planner" },
   { label: "Price Trends", path: "price-trends" },
   { label: "Make Post", path: "make-post", communityOnly: true },
-  { label: "Shops & Bazaars", path: "shops-bazaars" },
   { label: "My Purchases", path: "my-purchases" },
 ];
 
@@ -49,9 +48,7 @@ const isActive = (pathname, to, root) => {
   if (cleanPath === cleanTo) return true;
   // Community stays active on its own sub-pages, but not on the other tabs
   if (cleanTo === root) {
-    const rest = cleanPath.startsWith(root)
-      ? cleanPath.slice(root.length)
-      : "";
+    const rest = cleanPath.startsWith(root) ? cleanPath.slice(root.length) : "";
     return /^\/(posts|profile)(\/|$)/.test(rest);
   }
   return cleanPath.startsWith(`${cleanTo}/`);

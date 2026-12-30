@@ -23,7 +23,6 @@ const communityRoutes = [
       { path: "profile", element: <CommunityProfile /> },
       { path: "price-trends", element: <PriceTrends /> },
       { path: "make-post", element: <MakePost /> },
-      { path: "shops-bazaars", element: <MakePost /> },
       { path: "my-purchases", element: <MyPurchase /> },
       { path: "products", element: <Products /> },
       { path: "products/:productId", element: <ProductPage /> },

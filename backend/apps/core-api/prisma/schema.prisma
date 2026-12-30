@@ -307,11 +307,12 @@ model RouteStop {
   route     ShoppingRoute @relation(fields: [routeId], references: [id], onDelete: Cascade)
   shop      Shop          @relation(fields: [shopId], references: [id], onDelete: Restrict)
   product   Product?      @relation(fields: [productId], references: [id])
-  productId String?       @db.Uuid
+  productId String?       @map("product_id") @db.Uuid
 
   @@unique([routeId, stopOrder])
   @@unique([routeId, shopId])
   @@index([shopId])
+  @@index([productId])
   @@map("route_stops")
 }
 
