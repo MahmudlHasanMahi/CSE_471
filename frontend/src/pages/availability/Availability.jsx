@@ -78,7 +78,7 @@ function AvailabilityCard({ item }) {
         <Typography sx={{ color: status?.color ?? "text.secondary", fontWeight: 700 }}>
           {statusLabel(item.status)}
         </Typography>
-        {item.stockQuantity != null && <Typography variant="body2">Reported quantity: {item.stockQuantity}</Typography>}
+        {item.stockQuantity != null && <Typography variant="body2">Reported quantity: {item.status === "out_of_stock" ? 0 : item.stockQuantity}</Typography>}
         <Typography variant="caption" color="text.secondary">
           {item.lastUpdatedAt ? `Updated ${new Date(item.lastUpdatedAt).toLocaleString()}` : "No update time recorded"}
         </Typography>
@@ -124,7 +124,10 @@ function ManageAvailability() {
 
 function ManageAvailabilityRow({ item, update }) {
   const [status, setStatus] = useState(item.status ?? "");
-  const [stockQuantity, setStockQuantity] = useState(item.stockQuantity ?? "");
+  const [draftQuantity, setStockQuantity] = useState(item.status === "out_of_stock" ? "" : item.stockQuantity ?? "");
+  const stockQuantity = status === "out_of_stock" ? 0 : draftQuantity;
+  const invalid = stockQuantity !== "" && (!Number.isInteger(Number(stockQuantity)) ||
+    Number(stockQuantity) > 2147483647 || (status !== "out_of_stock" && Number(stockQuantity) < 1));
   return (
     <Paper variant="outlined" sx={{ p: 2 }}>
       <Stack direction={{ xs: "column", md: "row" }} spacing={2} alignItems={{ md: "center" }}>
@@ -139,10 +142,13 @@ function ManageAvailabilityRow({ item, update }) {
           <MenuItem value="">Choose status</MenuItem>
           {STATUS_OPTIONS.map((option) => <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
         </Select>
-        <TextField size="small" label="Quantity" type="number" value={stockQuantity} onChange={(event) => setStockQuantity(event.target.value)} inputProps={{ min: 0, step: 1 }} sx={{ width: 120 }} />
+        <TextField size="small" label="Quantity" type="number" value={stockQuantity}
+          disabled={status === "out_of_stock" || update.isPending}
+          error={invalid} helperText={invalid ? "Enter a whole number from 1 to 2147483647 or leave blank." : ""}
+          onChange={(event) => setStockQuantity(event.target.value)} inputProps={{ min: 1, step: 1 }} sx={{ width: 120 }} />
         <Button
           variant="contained"
-          disabled={!status || update.isPending}
+          disabled={!status || invalid || update.isPending}
           onClick={() => update.mutate({ id: item.id, status, stockQuantity: stockQuantity === "" ? null : Number(stockQuantity) })}
         >
           {update.isPending ? "Saving…" : "Save"}
