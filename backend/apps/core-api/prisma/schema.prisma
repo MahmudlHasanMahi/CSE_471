@@ -31,6 +31,7 @@ model Profile {
   comPostVotes              ComPostVote[]
   commentVotes              CommentVote[]
   shoppingRoutes            ShoppingRoute[]
+  carts                     Cart[]
 
   @@map("profiles")
 }
@@ -75,6 +76,7 @@ model Product {
   comments     Comment[]
   routeStops   RouteStop[]
   postItems    PostItem[]
+  cartProducts CartProduct[]
 
   @@index([categoryId])
   @@index([tags], type: Gin)
@@ -311,4 +313,33 @@ model RouteStop {
   @@unique([routeId, shopId])
   @@index([shopId])
   @@map("route_stops")
+}
+
+model Cart {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  name      String   @default("My Cart")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user         Profile       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cartProducts CartProduct[]
+
+  @@index([userId])
+  @@map("carts")
+}
+
+model CartProduct {
+  cartId    String   @map("cart_id") @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  cart    Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([cartId, productId])
+  @@index([productId])
+  @@map("cart_products")
 }

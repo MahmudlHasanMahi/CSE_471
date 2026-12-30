@@ -8,6 +8,8 @@ import RoutePlanner from "../pages/community/RoutePlanner";
 import CommunityFeed from "../components/community/CommunityFeed";
 import PostDiscussion from "../components/community/PostDiscussion";
 import CommunityProfile from "../components/community/CommunityProfile";
+import CartList from "../components/cart/cartList";
+import CartPage from "../components/cart/CartPage";
 
 const communityRoutes = [
   {
@@ -26,6 +28,8 @@ const communityRoutes = [
       { path: "availability", element: <Availability /> },
       { path: "unit-prices", element: <UnitPrices /> },
       { path: "route-planner", element: <RoutePlanner /> },
+      { path: "cart", element: <CartList /> },
+      { path: "carts/:cartId", element: <CartPage /> },
     ],
   },
 ];

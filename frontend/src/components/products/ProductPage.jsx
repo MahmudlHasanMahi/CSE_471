@@ -12,6 +12,7 @@ import { colors } from "../../../theme";
 import { useProduct, useProductShops } from "../../api/product.api";
 import { useNearbyShops } from "../../api/shop.api";
 import { designColors, formatPrice, priceLabel } from "./format";
+import AddToCart from "./AddToCart";
 
 const cardSx = {
   bgcolor: "background.paper",
@@ -255,6 +256,7 @@ export default function ProductPage() {
   const { productId } = useParams();
   const product = useProduct(productId);
   const data = product.data;
+  const [isCartOpen, setIsCartOpen] = useState(false);
 
   return (
     <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
@@ -295,7 +297,12 @@ export default function ProductPage() {
                   {data.description || "No description yet."}
                 </Typography>
                 <Box sx={{ display: "flex", flexWrap: "wrap", gap: "12px", mt: "auto" }}>
-                  <Button variant="contained" color="secondary" startIcon={<ShoppingCartOutlinedIcon />}>
+                  <Button
+                    variant="contained"
+                    color="secondary"
+                    startIcon={<ShoppingCartOutlinedIcon />}
+                    onClick={() => setIsCartOpen(true)}
+                  >
                     Add to Cart
                   </Button>
                   <Button variant="outlined" startIcon={<VisibilityOutlinedIcon />}>
@@ -309,6 +316,9 @@ export default function ProductPage() {
           </>
         )}
       </Box>
+      {isCartOpen && (
+        <AddToCart product={data} onClose={() => setIsCartOpen(false)} />
+      )}
     </Box>
   );
 }

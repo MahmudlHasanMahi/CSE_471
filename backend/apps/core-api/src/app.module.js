@@ -10,6 +10,7 @@ import { CatalogModule } from './catalog/catalog.module';
 import { AvailabilityModule } from './availability/availability.module';
 import { UnitPricesModule } from './unit-prices/unit-prices.module';
 import { RoutesModule } from './routes/routes.module';
+import { CartModule } from './cart/cart.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { RoutesModule } from './routes/routes.module';
     AvailabilityModule,
     UnitPricesModule,
     RoutesModule,
+    CartModule,
   ],
   controllers: [AppController],
   providers: [AppService],
