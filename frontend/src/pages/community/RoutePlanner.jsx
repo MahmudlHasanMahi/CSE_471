@@ -65,6 +65,8 @@ export default function RoutePlanner() {
   const selectedShops = availableShops.filter((shop) => shopIds.includes(shop.id));
 
   function toggleShop(id) {
+    setFormError("");
+    plan.reset();
     setShopIds((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id]);
   }
 
@@ -91,7 +93,7 @@ export default function RoutePlanner() {
           <Typography variant="h4" component="h1" fontWeight={800}>Multi-shop route planner</Typography>
           <Typography color="text.secondary">Choose registered shops and get a route with distance, duration, and an interactive map.</Typography>
         </Box>
-        <Paper component="form" onSubmit={submit} variant="outlined" sx={{ p: { xs: 2, md: 3 } }}>
+        <Paper component="form" onSubmit={submit} onInput={() => { setFormError(""); plan.reset(); }} variant="outlined" sx={{ p: { xs: 2, md: 3 } }}>
           <Stack spacing={2.5}>
             <Typography variant="h6" fontWeight={700}>Starting location</Typography>
             <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
@@ -99,7 +101,7 @@ export default function RoutePlanner() {
               <TextField label="Longitude" type="number" value={start.longitude} onChange={(e) => setStart((current) => ({ ...current, longitude: e.target.value }))} inputProps={{ step: "any", min: -180, max: 180 }} required fullWidth />
               <TextField label="Address (optional)" value={start.address} onChange={(e) => setStart((current) => ({ ...current, address: e.target.value }))} fullWidth />
             </Stack>
-            <Select value={travelMode} onChange={(e) => setTravelMode(e.target.value)} sx={{ maxWidth: 250 }} aria-label="Travel mode">
+            <Select value={travelMode} onChange={(e) => { plan.reset(); setTravelMode(e.target.value); }} sx={{ maxWidth: 250 }} aria-label="Travel mode">
               <MenuItem value="driving">Driving</MenuItem>
               <MenuItem value="walking">Walking</MenuItem>
               <MenuItem value="bicycling">Bicycling</MenuItem>

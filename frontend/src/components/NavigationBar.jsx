@@ -27,7 +27,6 @@ import { useGetProducts } from "../api/product.api";
 import { useProfile } from "../api/user.api";
 import { sectionRoot } from "../utils";
 import { Profile } from "./Profile";
-import { colors } from "../../theme";
 
 // Community/seller section routes are nested under /community or /seller
 // (see src/routes/communityRoutes.jsx and src/routes/sellerRoutes.jsx)

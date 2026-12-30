@@ -74,6 +74,9 @@ function readObservation(body) {
       `stockQuantity must be an integer from 0 to ${maxStockQuantity} or null`,
     );
   }
+  if (stockQuantity !== null && (status === 'out_of_stock') !== (stockQuantity === 0)) {
+    throw new BadRequestException('Use zero for out of stock or a positive quantity for available stock.');
+  }
   return { status, stockQuantity };
 }
 

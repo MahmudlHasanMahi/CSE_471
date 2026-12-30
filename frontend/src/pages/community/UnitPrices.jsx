@@ -116,7 +116,7 @@ function UnitPriceTable({ items }) {
                   <Typography fontWeight={600}>{item.shop?.name ?? item.shopName}</Typography>
                   <Typography variant="body2" color="text.secondary">{item.shop?.location}</Typography>
                 </TableCell>
-                <TableCell>{[item.packageQuantity, item.packageUnit ?? item.unit].filter((value) => value != null).join(" ") || "—"}</TableCell>
+                <TableCell>{[item.packageQuantity, String(item.packageUnit ?? item.unit ?? "").replace(/^1\s+(?=\D)/, "")].filter((value) => value != null && value !== "").join(" ") || "—"}</TableCell>
                 <TableCell align="right">{formatPrice(item.reportedPrice ?? item.price)}</TableCell>
                 <TableCell>{formatDate(item.reportedAt ?? item.purchasedAt)}</TableCell>
                 <TableCell align="right">

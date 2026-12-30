@@ -121,7 +121,7 @@ export default function CartPage() {
         <Typography sx={{ color: "text.secondary" }}>This cart has no products yet.</Typography>
       )}
       {cart.products.map((product) => (
-        <Box key={product.id} sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+        <Box key={`${product.id}-${product.quantity}`} sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
           <CartProductCard cartId={cart.id} product={product} />
           <CartShopList
             productId={product.id}

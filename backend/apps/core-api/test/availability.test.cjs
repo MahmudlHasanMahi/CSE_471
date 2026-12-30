@@ -261,6 +261,9 @@ test('rejects invalid observations and takes updater and time only from the serv
   const invalidBodies = [
     {},
     { status: 'unknown' },
+    { status: 'out_of_stock', stockQuantity: 13 },
+    { status: 'in_stock', stockQuantity: 0 },
+    { status: 'low_in_stock', stockQuantity: 0 },
     { status: ['in_stock'] },
     ...[-1, 1.5, '3', 2_147_483_648].map((stockQuantity) => ({
       status: 'in_stock',
