@@ -75,6 +75,10 @@ const SCHEMA = {
 };
 
 const BD_TZ = 'Asia/Dhaka';
+const MAX_GENERATE_ATTEMPTS = 4;
+const RETRY_DELAYS_MS = [1000, 2000, 4000];
+
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const todayInBD = () =>
   new Intl.DateTimeFormat('en-CA', {
@@ -95,9 +99,13 @@ export class ReceiptService {
       apiKey: process.env.GEMINI_API_KEY.trim(),
     });
 
-    this.models = process.env.GEMINI_MODEL.split(',')
+    const configuredModels = (process.env.GEMINI_MODEL ?? '')
+      .split(',')
       .map((m) => m.trim())
       .filter(Boolean);
+    this.models = configuredModels.length
+      ? configuredModels
+      : ['gemini-3.5-flash-lite'];
   }
 
   isRetryable(err) {
@@ -111,13 +119,20 @@ export class ReceiptService {
 
   async generate(request) {
     let lastErr;
-    for (const model of this.models) {
+    for (let attempt = 1; attempt <= MAX_GENERATE_ATTEMPTS; attempt += 1) {
+      // Rotate through configured models on each attempt.
+      const model = this.models[(attempt - 1) % this.models.length];
       try {
         return await this.ai.models.generateContent({ model, ...request });
       } catch (err) {
         lastErr = err;
-        this.logger.warn(`Model ${model} failed: ${err?.message ?? err}`);
+        this.logger.warn(
+          `Model ${model} attempt ${attempt}/${MAX_GENERATE_ATTEMPTS} failed: ${err?.message ?? err}`,
+        );
         if (!this.isRetryable(err)) throw err;
+        if (attempt < MAX_GENERATE_ATTEMPTS) {
+          await delay(RETRY_DELAYS_MS[attempt - 1] ?? 0);
+        }
       }
     }
     throw lastErr;
