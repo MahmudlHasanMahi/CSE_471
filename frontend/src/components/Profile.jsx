@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { NavLink } from "react-router-dom";
 import {
   Avatar,
   Box,
@@ -10,6 +11,7 @@ import {
   Typography,
 } from "@mui/material";
 import LogoutIcon from "@mui/icons-material/Logout";
+import PreviewIcon from '@mui/icons-material/Preview';
 import { useProfile } from "../api/user.api";
 import { useLogout } from "../api/auth.api";
 
@@ -87,6 +89,17 @@ export const Profile = () => {
           )}
         </Box>
         <Divider />
+        <MenuItem
+          component={NavLink}
+          to="community/watch"
+          onClick={handleClose}
+          aria-label="Watch List"
+        >
+          <ListItemIcon>
+            <PreviewIcon fontSize="small" />
+          </ListItemIcon>
+          Watch List
+        </MenuItem>
         <MenuItem onClick={handleLogout} disabled={logout.isPending}>
           <ListItemIcon>
             <LogoutIcon fontSize="small" />
