@@ -158,6 +158,7 @@ async function bootstrap() {
   app.use(cookieParser());
 
   app.use('/api/auth', createAuthProxy());
+  app.use('/auth', createAuthProxy());
 
   app.use(async (req, res, next) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();
