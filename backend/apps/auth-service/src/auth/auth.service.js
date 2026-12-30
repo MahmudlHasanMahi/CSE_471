@@ -133,6 +133,7 @@ export class AuthService {
     await this.coreProfilesClient.createProfile({
       id: user.id,
       name,
+      email: user.email,
     });
 
     if (shop) {

@@ -13,6 +13,7 @@ import { useProduct, useProductShops } from "../../api/product.api";
 import { useNearbyShops } from "../../api/shop.api";
 import { designColors, formatPrice, priceLabel } from "./format";
 import AddToCart from "./AddToCart";
+import AddToWatch from "./AddToWatch";
 
 const cardSx = {
   bgcolor: "background.paper",
@@ -257,6 +258,7 @@ export default function ProductPage() {
   const product = useProduct(productId);
   const data = product.data;
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isWatchOpen, setIsWatchOpen] = useState(false);
 
   return (
     <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
@@ -305,7 +307,11 @@ export default function ProductPage() {
                   >
                     Add to Cart
                   </Button>
-                  <Button variant="outlined" startIcon={<VisibilityOutlinedIcon />}>
+                  <Button
+                    variant="outlined"
+                    startIcon={<VisibilityOutlinedIcon />}
+                    onClick={() => setIsWatchOpen(true)}
+                  >
                     Watch
                   </Button>
                 </Box>
@@ -318,6 +324,9 @@ export default function ProductPage() {
       </Box>
       {isCartOpen && (
         <AddToCart product={data} onClose={() => setIsCartOpen(false)} />
+      )}
+      {isWatchOpen && (
+        <AddToWatch product={data} onClose={() => setIsWatchOpen(false)} />
       )}
     </Box>
   );

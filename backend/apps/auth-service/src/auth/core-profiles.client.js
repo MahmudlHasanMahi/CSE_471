@@ -8,7 +8,7 @@ import {
 @Dependencies()
 export class CoreProfilesClient {
   // Internal API (possible replacement with gRPC)
-  async createProfile({ id, name }) {
+  async createProfile({ id, name, email }) {
     const baseUrl = (
       process.env.CORE_SERVICE_URL || 'http://localhost:3000'
     ).replace(/\/$/, '');
@@ -26,7 +26,7 @@ export class CoreProfilesClient {
           'content-type': 'application/json',
           'x-internal-secret': secret,
         },
-        body: JSON.stringify({ id, name }),
+        body: JSON.stringify({ id, name, email }),
         signal: AbortSignal.timeout(5000),
       });
     } catch {

@@ -22,6 +22,7 @@ model Profile {
   points     Int      @default(0)
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
+  email String?
 
   posts                     Post[]
   comPosts                  ComPost[]
@@ -32,6 +33,7 @@ model Profile {
   commentVotes              CommentVote[]
   shoppingRoutes            ShoppingRoute[]
   carts                     Cart[]
+  watches                   Watch[]
 
   @@map("profiles")
 }
@@ -77,6 +79,7 @@ model Product {
   routeStops   RouteStop[]
   postItems    PostItem[]
   cartProducts CartProduct[]
+  watches      Watch[]
 
   @@index([categoryId])
   @@index([tags], type: Gin)
@@ -343,4 +346,34 @@ model CartProduct {
   @@id([cartId, productId])
   @@index([productId])
   @@map("cart_products")
+}
+
+model Watch {
+  // Foreign keys linking the watch entry to a user and a product
+  userId    String @map("user_id") @db.Uuid
+  productId String @map("product_id") @db.Uuid
+
+  // Alert when a post's item price is <= this target (10 total digits, 2 decimal places)
+  price Decimal @db.Decimal(10, 2)
+
+  // Center point for the search radius (9 total digits, 6 decimals ≈ 0.1 m accuracy; matches Shop)
+  latitude  Decimal @db.Decimal(9, 6)
+  longitude Decimal @db.Decimal(9, 6)
+
+  // Max radius in km (up to 999.99 km; matches distanceKm naming in shop.service.js)
+  distanceKm Decimal @map("distance_km") @db.Decimal(5, 2)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Cascade deletes so orphaned watches are removed if a profile or product is deleted
+  user    Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  // Composite primary key: enforces 1 watch per (user, product) pair without an extra id column
+  // Also indexes lookups by userId (the leftmost column), e.g. listing a user's watch list
+  @@id([userId, productId])
+  // Needed when a new Post is created and we look up every user watching a given productId
+  @@index([productId])
+  @@map("watches")
 }
