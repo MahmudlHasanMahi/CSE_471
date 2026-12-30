@@ -91,7 +91,7 @@ export const Profile = () => {
         <Divider />
         <MenuItem
           component={NavLink}
-          to="community/watch"
+          to="watch"
           onClick={handleClose}
           aria-label="Watch List"
         >

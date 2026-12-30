@@ -12,6 +12,7 @@ import CartList from "../components/cart/cartList";
 import CartPage from "../components/cart/CartPage";
 import PriceTrends from "../components/PriceTrends";
 import MyPurchase from "../components/MyPurchase";
+import WatchPage from "../components/watch/WatchPage";
 
 const communityRoutes = [
   {
@@ -32,6 +33,7 @@ const communityRoutes = [
       { path: "route-planner", element: <RoutePlanner /> },
       { path: "cart", element: <CartList /> },
       { path: "carts/:cartId", element: <CartPage /> },
+      { path: "watch", element: <WatchPage /> },
     ],
   },
 ];
