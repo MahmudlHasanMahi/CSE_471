@@ -10,6 +10,8 @@ import PostDiscussion from "../components/community/PostDiscussion";
 import CommunityProfile from "../components/community/CommunityProfile";
 import CartList from "../components/cart/cartList";
 import CartPage from "../components/cart/CartPage";
+import PriceTrends from "../components/PriceTrends";
+import MyPurchase from "../components/MyPurchase";
 
 const communityRoutes = [
   {
@@ -19,10 +21,10 @@ const communityRoutes = [
       { index: true, element: <CommunityFeed /> },
       { path: "posts/:postId", element: <PostDiscussion /> },
       { path: "profile", element: <CommunityProfile /> },
-      { path: "price-trends", element: <MakePost /> },
+      { path: "price-trends", element: <PriceTrends /> },
       { path: "make-post", element: <MakePost /> },
       { path: "shops-bazaars", element: <MakePost /> },
-      { path: "my-purchases", element: <MakePost /> },
+      { path: "my-purchases", element: <MyPurchase /> },
       { path: "products", element: <Products /> },
       { path: "products/:productId", element: <ProductPage /> },
       { path: "availability", element: <Availability /> },

@@ -7,6 +7,7 @@ const CATEGORY_SEEDS = require('./category-seeds');
 const PRODUCT_SEEDS = require('./product-seeds');
 const SHOP_SEEDS = require('./shop-seeds');
 const SHOP_PRODUCT_SEEDS = require('./shop-product-seeds');
+const { seedPurchasePosts } = require('./post-seeds');
 
 async function seedCategories(prisma) {
   const categories = await Promise.all(
@@ -187,6 +188,11 @@ async function main() {
     const listings = await seedShopProducts(prisma);
     console.log(
       `Seeded ${SHOP_PRODUCT_SEEDS.length} shop products (${listings.created} created, ${listings.updated} updated${listings.skipped ? `, ${listings.skipped} skipped` : ''})`,
+    );
+
+    const purchases = await seedPurchasePosts(prisma);
+    console.log(
+      `Seeded ${purchases.posts} community purchase posts (${purchases.items} items)${purchases.skipped ? ` — skipped: ${purchases.skipped}` : ''}`,
     );
   } finally {
     await prisma.$disconnect();

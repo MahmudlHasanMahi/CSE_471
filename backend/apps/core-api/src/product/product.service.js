@@ -20,6 +20,14 @@ const SORT_OPTIONS = {
   price_desc: { sourcePrice: 'desc' },
   newest: { createdAt: 'desc' },
 };
+const DAY_MS = 24 * 60 * 60 * 1000;
+const PRICE_HISTORY_PERIODS = {
+  '30D': { days: 30, bucketDays: 3 },
+  '90D': { days: 90, bucketDays: 7 },
+  '6M': { days: 180, bucketDays: 14 },
+  '1Y': { days: 365, bucketDays: 30 },
+};
+const DEFAULT_PRICE_HISTORY_PERIOD = '90D';
 
 // Query string values arrive as strings (or arrays if a key is repeated).
 const toText = (value) => (typeof value === 'string' ? value.trim() : '');
@@ -248,6 +256,101 @@ export class ProductService {
     if (prices.length === 0) prices.push(Number(product.sourcePrice));
 
     return { minPrice: Math.min(...prices), maxPrice: Math.max(...prices) };
+  }
+
+  // Purchase-post prices for one product over the selected period.
+  async findPriceHistory(id, periodKey = DEFAULT_PRICE_HISTORY_PERIOD) {
+    if (!UUID_PATTERN.test(id)) {
+      throw new BadRequestException('A valid product id is required');
+    }
+
+    const requested = toText(periodKey).toUpperCase();
+    const key = requested || DEFAULT_PRICE_HISTORY_PERIOD;
+    const period = PRICE_HISTORY_PERIODS[key];
+    if (!period) {
+      throw new BadRequestException(
+        'period must be one of 30D, 90D, 6M, 1Y',
+      );
+    }
+
+    const product = await this.prisma.product.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        name: true,
+        brand: true,
+        unit: true,
+        isActive: true,
+        category: { select: { id: true, name: true } },
+      },
+    });
+    if (!product?.isActive) {
+      throw new NotFoundException('Active product not found');
+    }
+
+    const now = new Date();
+    const to = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+    );
+    const from = new Date(to.getTime() - period.days * DAY_MS);
+
+    const matchingItem = { productId: id };
+    const posts = await this.prisma.post.findMany({
+      where: {
+        date: { gte: from, lte: to },
+        items: { some: matchingItem },
+      },
+      orderBy: [{ date: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        date: true,
+        shop: { select: { id: true, name: true, location: true } },
+        items: {
+          where: matchingItem,
+          orderBy: { id: 'asc' },
+          select: {
+            id: true,
+            price: true,
+            qty: true,
+            sizeValue: true,
+            sizeUnit: true,
+            total: true,
+          },
+        },
+      },
+    });
+
+    const records = posts.flatMap((post) =>
+      post.items.map((item) => ({
+        id: item.id,
+        postId: post.id,
+        date: post.date.toISOString().slice(0, 10),
+        price: Number(item.price),
+        quantity: Number(item.qty),
+        packageQuantity: Number(item.sizeValue),
+        packageUnit: item.sizeUnit,
+        total: Number(item.total),
+        shop: post.shop,
+      })),
+    );
+
+    return {
+      product: {
+        id: product.id,
+        name: product.name,
+        brand: product.brand,
+        unit: product.unit,
+        category: product.category,
+      },
+      period: {
+        key,
+        days: period.days,
+        bucketDays: period.bucketDays,
+        from: from.toISOString().slice(0, 10),
+        to: to.toISOString().slice(0, 10),
+      },
+      records,
+    };
   }
 
   // Shops that currently list one product, in-stock and cheapest first.

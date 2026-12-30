@@ -6,7 +6,7 @@ services:
       args:
         UID: ${HOST_UID:-1000}
         GID: ${HOST_GID:-1000}
-    command: sh -c "npm run build && npm run dev -- --host 0.0.0.0"
+    command: sh /app/docker-entrypoint.sh
     ports:
       - "5173:5173"
     volumes:
@@ -16,6 +16,8 @@ services:
     environment:
       VITE_CORE_API_URL: http://localhost:3000
       VITE_AUTH_API_URL: http://localhost:3001
+      API_PROXY_TARGET: http://core-api:3000
+      AUTH_PROXY_TARGET: http://auth-service:3001
     depends_on:
       - core-api
       - auth-service

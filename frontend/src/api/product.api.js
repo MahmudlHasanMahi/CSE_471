@@ -79,6 +79,21 @@ export function useProductPriceRange(id) {
   });
 }
 
+// Purchase-post price history for one product.
+// { product, period: { key, days, bucketDays, from, to }, records: [...] }
+export function useProductPriceHistory(id, period = "90D") {
+  return useQuery({
+    queryKey: ["product-price-history", id, period],
+    queryFn: () =>
+      getFromCore(
+        `/products/${encodeURIComponent(id)}/price-history`,
+        { period },
+        "Unable to load price history.",
+      ),
+    enabled: Boolean(id),
+  });
+}
+
 // Sidebar categories: { items: [{ id, name, count }], total }
 export function useCategories() {
   return useQuery({

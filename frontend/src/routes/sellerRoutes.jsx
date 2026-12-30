@@ -7,6 +7,7 @@ import InventoryPricing from "../pages/Seller/InventoryPricing";
 import Availability from "../pages/availability/Availability";
 import MyStores from "../components/Mystores";
 import RegisterStore from "../components/RegisterStore";
+import MyPurchase from "../components/MyPurchase";
 const sellerRoutes = [
   {
     path: "/seller",
@@ -26,7 +27,7 @@ const sellerRoutes = [
       { path: "profile", element: <CommunityProfile /> },
       { path: "price-trends", element: <MakePost /> },
       { path: "shops-bazaars", element: <MakePost /> },
-      { path: "my-purchases", element: <MakePost /> },
+      { path: "my-purchases", element: <MyPurchase /> },
       { path: "products", element: <Products /> },
       { path: "availability", element: <Availability management /> },
     ],

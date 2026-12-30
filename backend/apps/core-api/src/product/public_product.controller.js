@@ -1,4 +1,11 @@
-import { Bind, Controller, Dependencies, Get, Param, Query } from '@nestjs/common';
+import {
+  Bind,
+  Controller,
+  Dependencies,
+  Get,
+  Param,
+  Query,
+} from '@nestjs/common';
 import { ProductService } from './product.service.js';
 
 @Controller('products')
@@ -35,5 +42,11 @@ export class PublicProductController {
   @Bind(Param('id'))
   findPriceRange(id) {
     return this.productService.findPriceRange(id);
+  }
+
+  @Get(':id/price-history')
+  @Bind(Param('id'), Query('period'))
+  findPriceHistory(id, period) {
+    return this.productService.findPriceHistory(id, period);
   }
 }
