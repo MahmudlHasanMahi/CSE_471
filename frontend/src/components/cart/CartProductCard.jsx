@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import { Box, IconButton, InputBase, Link, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
@@ -15,11 +15,6 @@ export default function CartProductCard({ cartId, product }) {
   const removeFromCart = useRemoveFromCart();
   const updateQuantity = useUpdateQuantity();
   const [quantity, setQuantity] = useState(product.quantity);
-
-  // Sync the input whenever the server value updates
-  useEffect(() => {
-    setQuantity(product.quantity);
-  }, [product.quantity]);
 
   const saveQuantity = (next) => {
     const value = Math.max(1, Number(next) || 1); // empty or 0 goes back to 1

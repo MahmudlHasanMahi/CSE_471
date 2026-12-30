@@ -10,7 +10,7 @@
     "format": "prettier --write \"**/*.js\"",
     "start": "babel-node index.js",
     "start:dev": "nodemon",
-    "test": "jest",
+    "test": "node --test apps/core-api/test/admin-catalog.test.cjs apps/core-api/test/availability.test.cjs apps/core-api/test/module-3.test.cjs",
     "test:cov": "jest --coverage",
     "test:e2e": "jest --config ./apps/backend/test/jest-e2e.json",
     "start:auth": "node apps/auth-service/index.js",
