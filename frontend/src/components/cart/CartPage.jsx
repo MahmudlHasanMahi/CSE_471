@@ -2,11 +2,13 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { Alert, Box, Button, Skeleton, TextField, Typography } from "@mui/material";
 import MyLocationIcon from "@mui/icons-material/MyLocation";
-import MapIcon from '@mui/icons-material/Map';
+import MapIcon from "@mui/icons-material/Map";
 import { useListCarts } from "../../api/cart.api";
+import { usePlanRoute } from "../../api/route-planner.api";
 import { priceLabel } from "../products/format";
 import CartProductCard from "./CartProductCard";
 import CartShopList from "./CartShopList";
+import RouteMap from "./RouteMap";
 
 const cardSx = {
   p: 2,
@@ -16,28 +18,10 @@ const cardSx = {
   borderRadius: "10px",
 };
 
-// builds google maps url
-function buildMapsUrl(origin, shops) {
-  if (!shops.length) return;
-
-  // Deduplicate (same shop picked for multiple products) and sort closest first
-  const stops = [...new Map(shops.map((s) => [s.id, s])).values()]
-    .sort((a, b) => a.distanceKm - b.distanceKm)
-    .map((s) => `${s.latitude},${s.longitude}`);
-
-  const params = new URLSearchParams({
-    api: "1",
-    origin: `${origin.lat},${origin.lng}`,
-    destination: stops.pop(),
-  });
-  if (stops.length) params.set("waypoints", stops.join("|"));
-
-  return `https://www.google.com/maps/dir/?${params}`;
-}
-
 export default function CartPage() {
   const { cartId } = useParams();
   const { data: carts = [], isLoading, isError, error } = useListCarts();
+  const plan = usePlanRoute();
   const cart = carts.find((c) => c.id === cartId);
 
   const [form, setForm] = useState({ lat: "", lng: "", km: "5" }); // what is typed
@@ -70,6 +54,7 @@ export default function CartPage() {
     if (!isValid) return;
     setSearch({ lat, lng, km });
     setSelected({}); // old choices may not be in the new results
+    plan.reset();
   };
 
   // one input of the form
@@ -94,7 +79,29 @@ export default function CartPage() {
     minPrice: chosen.reduce((sum, p) => sum + selected[p.id].minPrice * p.quantity, 0),
     maxPrice: chosen.reduce((sum, p) => sum + selected[p.id].maxPrice * p.quantity, 0),
   };
-  const mapUrl = buildMapsUrl(search, chosen.map((p) => selected[p.id])); // Google Map Url
+
+  // Deduplicate shops (same shop picked for multiple products) and keep mapped ones
+  const shopIds = [
+    ...new Set(
+      chosen
+        .map((p) => selected[p.id])
+        .filter((s) => s.latitude != null && s.longitude != null)
+        .map((s) => s.id),
+    ),
+  ];
+
+  const handleShowMap = () => {
+    if (!search || !shopIds.length) return;
+    plan.mutate({
+      start: {
+        latitude: search.lat,
+        longitude: search.lng,
+        address: "Starting location",
+      },
+      shopIds,
+      travelMode: "driving",
+    });
+  };
 
   return (
     <Box sx={{ maxWidth: 800, mx: "auto", px: 2, py: 4, display: "flex", flexDirection: "column", gap: 3 }}>
@@ -129,7 +136,10 @@ export default function CartPage() {
             lng={search?.lng}
             km={search?.km}
             selectedShopId={selected[product.id]?.id}
-            onSelect={(shop) => setSelected({ ...selected, [product.id]: shop })}
+            onSelect={(shop) => {
+              setSelected((current) => ({ ...current, [product.id]: shop }));
+              if (selected[product.id]?.id !== shop?.id) plan.reset();
+            }}
           />
         </Box>
       ))}
@@ -147,16 +157,29 @@ export default function CartPage() {
         <Button
           variant="contained"
           color="secondary"
-          component="a"
-          href={mapUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          disabled={!mapUrl}
+          endIcon={<MapIcon />}
+          onClick={handleShowMap}
+          disabled={!search || !shopIds.length || plan.isPending}
         >
-          Show Map
-          <MapIcon />
+          {plan.isPending ? "Calculating…" : "Show Map"}
         </Button>
       </Box>
+
+      {/* Planned route map */}
+      {plan.isError && (
+        <Alert severity="error">
+          {plan.error?.message || "Could not calculate route."}
+        </Alert>
+      )}
+      {plan.data && (
+        <Box sx={{ ...cardSx, display: "flex", flexDirection: "column", gap: 1.5 }}>
+          <Alert severity="success">
+            Route distance: {(Number(plan.data.totalDistanceM) / 1000).toFixed(2)} km ·{" "}
+            Duration: {Math.round(Number(plan.data.totalDurationS) / 60)} minutes
+          </Alert>
+          <RouteMap route={plan.data} />
+        </Box>
+      )}
     </Box>
   );
 }
