@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { coreApi } from "./api";
 import { errorMessage } from "../utils";
 
@@ -49,7 +49,12 @@ export function useScanReceipt() {
 }
 
 export function useCreatePost() {
-  return useMutation({ mutationFn: createPostRequest });
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: createPostRequest,
+    // Refresh My Purchases / profile purchase lists after a new post is made.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["posts"] }),
+  });
 }
 
 // order: "desc" (latest first) or "asc" (oldest first)
