@@ -35,6 +35,8 @@ const NAV_ITEMS = [
   { label: "Community", path: "" },
   { label: "Products", path: "products" },
   { label: "Availability", path: "availability" },
+  { label: "Unit Prices", path: "unit-prices" },
+  { label: "Route Planner", path: "route-planner" },
   { label: "Price Trends", path: "price-trends" },
   { label: "Make Post", path: "make-post", communityOnly: true },
   { label: "Shops & Bazaars", path: "shops-bazaars" },

@@ -26,10 +26,11 @@ model Profile {
   posts                     Post[]
   comPosts                  ComPost[]
   comments                  Comment[]
-  createdShops              Shop[]        @relation("ShopCreatedBy")
-  updatedShopAvailabilities ShopProduct[] @relation("AvailabilityUpdatedBy")
+  createdShops              Shop[]          @relation("ShopCreatedBy")
+  updatedShopAvailabilities ShopProduct[]   @relation("AvailabilityUpdatedBy")
   comPostVotes              ComPostVote[]
   commentVotes              CommentVote[]
+  shoppingRoutes            ShoppingRoute[]
   carts                     Cart[]
 
   @@map("profiles")
@@ -73,6 +74,7 @@ model Product {
   shopProducts ShopProduct[]
   comPosts     ComPost[]
   comments     Comment[]
+  routeStops   RouteStop[]
   postItems    PostItem[]
   cartProducts CartProduct[]
 
@@ -108,6 +110,7 @@ model Shop {
   posts        Post[]
   comPosts     ComPost[]
   comments     Comment[]
+  routeStops   RouteStop[]
 
   @@index([ownerId])
   @@index([createdById])
@@ -272,6 +275,44 @@ model CommentVote {
   @@id([userId, commentId])
   @@index([commentId])
   @@map("comment_votes")
+}
+
+model ShoppingRoute {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  startLatitude  Decimal  @map("start_latitude") @db.Decimal(9, 6)
+  startLongitude Decimal  @map("start_longitude") @db.Decimal(9, 6)
+  startAddress   String?  @map("start_address")
+  travelMode     String   @map("travel_mode")
+  totalDistanceM Float    @map("total_distance_m")
+  totalDurationS Float    @map("total_duration_s")
+  geometry       Json
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  user  Profile     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  stops RouteStop[]
+
+  @@index([userId, createdAt])
+  @@map("shopping_routes")
+}
+
+model RouteStop {
+  id                String @id @default(uuid()) @db.Uuid
+  routeId           String @map("route_id") @db.Uuid
+  shopId            String @map("shop_id") @db.Uuid
+  stopOrder         Int    @map("stop_order")
+  distanceFromPrevM Float  @map("distance_from_prev_m")
+  durationFromPrevS Float  @map("duration_from_prev_s")
+
+  route     ShoppingRoute @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  shop      Shop          @relation(fields: [shopId], references: [id], onDelete: Restrict)
+  product   Product?      @relation(fields: [productId], references: [id])
+  productId String?       @db.Uuid
+
+  @@unique([routeId, stopOrder])
+  @@unique([routeId, shopId])
+  @@index([shopId])
+  @@map("route_stops")
 }
 
 model Cart {

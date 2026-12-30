@@ -108,8 +108,13 @@ export class AvailabilityService {
     const id = catalogId(rawId, 'Association ID');
     const updatedById = catalogId(user.sub, 'Profile ID');
     const ownerId = user.role === 'seller' ? updatedById : undefined;
+    const observation = readObservation(body);
     const data = {
-      ...readObservation(body),
+      ...observation,
+      // Keep the legacy seller-inventory fields in sync with Module 2's
+      // canonical observation so every product and customer view agrees.
+      inStock: observation.status !== 'out_of_stock',
+      stockQty: observation.stockQuantity,
       lastUpdatedAt: new Date(),
       updatedById,
     };

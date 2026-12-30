@@ -5,6 +5,12 @@ import {
 } from "@mui/material";
 
 const shopTypes = [{ id: "physical", name: "Physical" }, { id: "online", name: "Online" }];
+const shopStatuses = [
+  { id: "active", name: "Active" },
+  { id: "pending", name: "Pending" },
+  { id: "closed", name: "Closed" },
+  { id: "hidden", name: "Hidden" },
+];
 const units = [
   { id: "g", name: "Grams (g)" }, { id: "kg", name: "Kilograms (kg)" },
   { id: "ml", name: "Milliliters (ml)" }, { id: "l", name: "Liters (l)" },
@@ -22,8 +28,12 @@ const shopFields = [
   { name: "contactEmail", label: "Contact email", type: "email" },
 ];
 
-function getFields(label, categories) {
-  if (label === "shop") return shopFields;
+function getFields(label, categories, isEditing) {
+  if (label === "shop") {
+    return isEditing
+      ? [...shopFields.slice(0, 2), { name: "status", label: "Business status", options: shopStatuses, required: true }, ...shopFields.slice(2)]
+      : shopFields;
+  }
 
   return [
     { name: "name", label: "Product name", required: true },
@@ -84,13 +94,13 @@ function candidateDetails(candidate) {
 export default function CatalogRecordDialog({
   label, record, categoryQuery, mutation, onClose, onSuccess, onUseExisting,
 }) {
-  const fields = getFields(label, categoryQuery?.data?.items ?? []);
+  const isEditing = Boolean(record);
+  const fields = getFields(label, categoryQuery?.data?.items ?? [], isEditing);
   const [values, setValues] = useState(() => Object.fromEntries(
     fields.map(({ name, initial }) => [name, record?.[name] ?? initial ?? ""]),
   ));
   const [error, setError] = useState("");
   const [review, setReview] = useState(null);
-  const isEditing = Boolean(record);
   const busy = mutation.isPending;
 
   async function save(payload, override = false) {

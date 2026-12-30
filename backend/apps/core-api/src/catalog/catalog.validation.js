@@ -96,6 +96,7 @@ const shopFields = {
   contactPhone,
   contactEmail,
   shopType: choice(['physical', 'online']),
+  status: choice(['active', 'pending', 'closed', 'hidden']),
   latitude: decimal(-90, 90, 6, true),
   longitude: decimal(-180, 180, 6, true),
 };

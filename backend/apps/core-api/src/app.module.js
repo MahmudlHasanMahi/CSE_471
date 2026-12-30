@@ -8,6 +8,8 @@ import { ComPostModule } from './com_post/com_post.module';
 import { ShopModule } from './shop/shop.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { AvailabilityModule } from './availability/availability.module';
+import { UnitPricesModule } from './unit-prices/unit-prices.module';
+import { RoutesModule } from './routes/routes.module';
 import { CartModule } from './cart/cart.module';
 
 @Module({
@@ -19,6 +21,8 @@ import { CartModule } from './cart/cart.module';
     ShopModule,
     CatalogModule,
     AvailabilityModule,
+    UnitPricesModule,
+    RoutesModule,
     CartModule,
   ],
   controllers: [AppController],
